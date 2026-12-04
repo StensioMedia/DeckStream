@@ -135,8 +135,8 @@ fn install_settings(
     let _guard =
         deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))?;
     let mut previous_marker = None;
-    let result = edit(dir, |settings| {
-        let empty = empty_settings::EmptySettings::from(settings);
+    let result = edit(dir, false, |settings, missing| {
+        let empty = empty_settings::EmptySettings::from(settings, missing);
         merge(settings, port, exe, pane_env, bridge).map_err(io::Error::other)?;
         previous_marker = empty.remember(dir)?;
         Ok(true)
@@ -163,7 +163,8 @@ pub fn uninstall(dir: &Path) -> io::Result<()> {
     let _guard =
         deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))?;
     let empty = empty_settings::EmptySettings::load(dir)?;
-    edit(dir, |settings| {
+    let remove_if_empty = empty.as_ref().is_some_and(|e| e.missing_file);
+    edit(dir, remove_if_empty, |settings, _| {
         let removed = remove_ours(settings).map_err(io::Error::other)?;
         if removed && let Some(empty) = &empty {
             empty.restore(settings);
@@ -176,7 +177,11 @@ pub fn uninstall(dir: &Path) -> io::Result<()> {
     Ok(())
 }
 
-fn edit(dir: &Path, update: impl FnOnce(&mut Value) -> io::Result<bool>) -> io::Result<()> {
+fn edit(
+    dir: &Path,
+    remove_if_empty: bool,
+    update: impl FnOnce(&mut Value, bool) -> io::Result<bool>,
+) -> io::Result<()> {
     let path = dir.join("settings.json");
     let old = match fs::read(&path) {
         Ok(data) => Some(data),
@@ -187,10 +192,10 @@ fn edit(dir: &Path, update: impl FnOnce(&mut Value) -> io::Result<bool>) -> io::
         Some(s) => serde_json::from_slice(s)?,
         None => json!({}),
     };
-    if !update(&mut settings)? {
+    if !update(&mut settings, old.is_none())? {
         return Ok(());
     }
-    if let Some(bytes) = old {
+    if let Some(bytes) = &old {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(io::Error::other)?
@@ -198,8 +203,16 @@ fn edit(dir: &Path, update: impl FnOnce(&mut Value) -> io::Result<bool>) -> io::
         let mut backup =
             fs::File::create_new(dir.join(format!("settings.deckstream-{stamp}.bak")))?;
         use std::io::Write;
-        backup.write_all(&bytes)?;
+        backup.write_all(bytes)?;
         backup.sync_all()?;
+    }
+    if remove_if_empty && settings.as_object().is_some_and(|root| root.is_empty()) {
+        if old.as_ref() != Some(&fs::read(&path)?) {
+            return Err(io::Error::other(
+                "Claude-inställningarna ändrades under avinstallationen. Försök igen.",
+            ));
+        }
+        return fs::remove_file(path);
     }
     atomic_write(&path, &serde_json::to_vec_pretty(&settings)?)
 }
@@ -290,6 +303,35 @@ mod tests {
         assert_eq!(
             uninstall(&dir).unwrap_err().kind(),
             io::ErrorKind::WouldBlock
+        );
+    }
+
+    #[test]
+    fn newly_created_settings_are_removed_only_while_they_contain_nothing_else() {
+        let dir = test_dir();
+        let path = dir.join("settings.json");
+        let install = || {
+            install_settings(
+                &dir,
+                5800,
+                Path::new("C:/test/deckstream.exe"),
+                "PANE",
+                false,
+            )
+            .unwrap()
+        };
+        install();
+        install();
+        uninstall(&dir).unwrap();
+        assert!(!path.exists());
+        install();
+        let mut settings: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        settings["theme"] = json!("dark");
+        fs::write(&path, serde_json::to_vec(&settings).unwrap()).unwrap();
+        uninstall(&dir).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&fs::read(path).unwrap()).unwrap(),
+            json!({"theme":"dark"})
         );
     }
 
