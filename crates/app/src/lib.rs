@@ -201,10 +201,35 @@ fn cli(args: &[String]) -> Result<bool, Error> {
     Ok(true)
 }
 fn uninstall(purge_user_secrets: bool) -> io::Result<()> {
-    desktop::uninstall()?;
-    hooks::uninstall(&hooks::config_dir()?)?;
-    deckstream_adapters::windows::user_env::remove_hook_token()?;
-    secrets::Secrets::new(false).uninstall(purge_user_secrets)
+    cleanup_results([
+        ("Autostart", desktop::uninstall()),
+        (
+            "Claude-hooks",
+            hooks::config_dir().and_then(|dir| hooks::uninstall(&dir)),
+        ),
+        (
+            "Miljövariabel",
+            deckstream_adapters::windows::user_env::remove_hook_token(),
+        ),
+        (
+            "Credential Manager",
+            secrets::Secrets::new(false).uninstall(purge_user_secrets),
+        ),
+    ])
+}
+
+fn cleanup_results<N: std::fmt::Display>(
+    steps: impl IntoIterator<Item = (N, io::Result<()>)>,
+) -> io::Result<()> {
+    let errors: Vec<_> = steps
+        .into_iter()
+        .filter_map(|(name, result)| result.err().map(|error| format!("{name}: {error}")))
+        .collect();
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(io::Error::other(errors.join("\n")))
+    }
 }
 
 fn forward(port: &str, pane_env: &str) -> Result<(), Error> {

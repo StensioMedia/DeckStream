@@ -50,14 +50,20 @@ impl Secrets {
         self.0.remove(n)
     }
     pub fn uninstall(&self, purge_user_secrets: bool) -> io::Result<()> {
-        self.0.remove(RESERVED)?;
-        self.0.remove(MCP_TOKEN)?;
+        let mut steps = vec![
+            (RESERVED.to_owned(), self.0.remove(RESERVED)),
+            (MCP_TOKEN.to_owned(), self.0.remove(MCP_TOKEN)),
+        ];
         if purge_user_secrets {
-            for name in self.names()? {
-                self.remove(&name)?;
+            match self.names() {
+                Ok(names) => steps.extend(names.into_iter().map(|name| {
+                    let result = self.remove(&name);
+                    (name, result)
+                })),
+                Err(error) => steps.push(("Läs klienthemligheternas namn".into(), Err(error))),
             }
         }
-        Ok(())
+        crate::cleanup_results(steps)
     }
     pub fn names(&self) -> io::Result<Vec<String>> {
         let mut out = self.0.names()?;

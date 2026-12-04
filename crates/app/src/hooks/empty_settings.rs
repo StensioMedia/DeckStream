@@ -39,18 +39,27 @@ impl EmptySettings {
         }
     }
 
-    pub fn remember(mut self, dir: &Path) -> io::Result<()> {
+    pub fn remember(mut self, dir: &Path) -> io::Result<Option<Option<Self>>> {
         if !self.empty_hooks && self.events.is_empty() {
-            return Ok(());
+            return Ok(None);
         }
-        if let Some(previous) = Self::load(dir)? {
+        let previous = Self::load(dir)?;
+        if let Some(previous) = &previous {
             self.empty_hooks |= previous.empty_hooks;
-            self.events.extend(previous.events);
+            self.events.extend(previous.events.iter().cloned());
         }
-        atomic_write(&dir.join(FILE), &serde_json::to_vec(&self)?)
+        self.write(dir)?;
+        Ok(Some(previous))
+    }
+
+    pub fn write(&self, dir: &Path) -> io::Result<()> {
+        atomic_write(&dir.join(FILE), &serde_json::to_vec(self)?)
     }
 
     pub fn restore(&self, settings: &mut Value) {
+        if !self.empty_hooks && !self.events.iter().any(|e| EVENTS.contains(&e.as_str())) {
+            return;
+        }
         let Some(root) = settings.as_object_mut() else {
             return;
         };

@@ -134,12 +134,26 @@ fn install_settings(
     fs::create_dir_all(dir)?;
     let _guard =
         deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))?;
-    edit(dir, |settings| {
+    let mut previous_marker = None;
+    let result = edit(dir, |settings| {
         let empty = empty_settings::EmptySettings::from(settings);
         merge(settings, port, exe, pane_env, bridge).map_err(io::Error::other)?;
-        empty.remember(dir)?;
+        previous_marker = empty.remember(dir)?;
         Ok(true)
-    })
+    });
+    if result.is_err()
+        && let Some(previous) = previous_marker
+    {
+        let restored = match previous {
+            Some(marker) => marker.write(dir),
+            None => fs::remove_file(dir.join(empty_settings::FILE)),
+        };
+        return crate::cleanup_results([
+            ("Claude-inställningar", result),
+            ("Återställ hookmetadata", restored),
+        ]);
+    }
+    result
 }
 
 pub fn uninstall(dir: &Path) -> io::Result<()> {
@@ -248,6 +262,34 @@ mod tests {
         assert_eq!(
             serde_json::from_slice::<Value>(&fs::read(path).unwrap()).unwrap(),
             json!({"hooks":{}})
+        );
+    }
+
+    #[test]
+    fn failed_install_restores_metadata_and_reports_an_active_settings_lock() {
+        let dir = test_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        fs::write(&path, br#"{"hooks":{}}"#).unwrap();
+        fs::create_dir(path.with_extension("deckstream-new")).unwrap();
+        assert!(
+            install_settings(
+                &dir,
+                5800,
+                Path::new("C:/test/deckstream.exe"),
+                "PANE",
+                false
+            )
+            .is_err()
+        );
+        assert!(!dir.join(empty_settings::FILE).exists());
+        assert_eq!(fs::read(path).unwrap(), br#"{"hooks":{}}"#);
+        let _guard =
+            deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))
+                .unwrap();
+        assert_eq!(
+            uninstall(&dir).unwrap_err().kind(),
+            io::ErrorKind::WouldBlock
         );
     }
 
