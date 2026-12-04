@@ -85,7 +85,11 @@ async fn http_status_round_trip_does_not_require_ssh() {
         }
         let header = String::from_utf8(request).unwrap();
         assert!(header.starts_with("GET /health HTTP/"));
-        assert!(header.contains("Authorization: Bearer test-only"));
+        assert!(
+            header
+                .to_ascii_lowercase()
+                .contains("authorization: bearer test-only")
+        );
         client
             .write_all(b"HTTP/1.1 503 Busy\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
             .await
@@ -103,15 +107,30 @@ async fn http_status_round_trip_does_not_require_ssh() {
 async fn hung_server_times_out_and_other_tasks_keep_running() {
     let sock = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}/unanswered", sock.local_addr().unwrap());
+    let io = ServerIo::default();
+    let warmup = async {
+        let (mut client, _) = sock.accept().await.unwrap();
+        let mut request = [0; 4096];
+        assert!(client.read(&mut request).await.unwrap() > 0);
+        client
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n")
+            .await
+            .unwrap();
+        client
+    };
+    let (ready, _connected_client) = tokio::time::timeout(Duration::from_secs(6), async {
+        tokio::join!(
+            io.http("GET", &url, None, None, Duration::from_secs(5)),
+            warmup
+        )
+    })
+    .await
+    .unwrap();
+    ready.unwrap();
     let poll = tokio::spawn(async move {
-        ServerIo::default()
-            .http("GET", &url, None, None, Duration::from_millis(450))
+        io.http("GET", &url, None, None, Duration::from_millis(450))
             .await
     });
-    let (_client, _) = tokio::time::timeout(Duration::from_secs(3), sock.accept())
-        .await
-        .unwrap()
-        .unwrap();
     tokio::task::yield_now().await;
     assert!(!poll.is_finished());
     assert_eq!(

@@ -36,3 +36,13 @@ Slutgranskningen hittade även varianten att ett tidigare grått `v2: true`-komm
 ## Avgränsning
 
 Stdio-bryggan och CLI-grenen granskades i källkod. En full extern `--mcp`-process mot Windows Credential Manager kördes inte, eftersom de isolerade integrationstesterna använder minneshemligheter och inte ska röra ett verkligt Windows-kontos hemligheter. Den officiella HTTP-klientens interoperabilitet är däremot verifierad. Slutliga kvalitetsgrindar, användardokumentation och releasepaket samordnas av huvudagenten.
+
+## Samordnad slutkontroll inför v0.2.1
+
+Huvudagenten har därefter kört en riktig extern `--mcp`-process mot den vanliga Windows-instansen och dess credentiallagring. Initialisering, exakt fem verktyg, status, layout/revision och normal stängning via stdin-EOF verifierades med exitkod 0. Den riktiga XL-decken var ansluten. Tillfälliga provinställningar återställdes byte för byte och den sparade layouten ändrades inte.
+
+Klientgranskningen verifierar återanvändning och serialisering per extern server, en gemensam deadline, utebliven automatisk replay samt stängning vid fel och konfigurationsbyte. Verkliga lokala stdio- och HTTP-servrar används i proven; Windows-proven kontrollerar även att underprocesser stängs. Processstart och native HTTP-klientbygge lämnar async-trådarna, så en långsam start inte låser deras tidsgränser.
+
+Två konkreta rådatavägar hittades i beroendeloggar: SDK:n loggade notifieringar på INFO och SSE-parsern felaktiga rader på WARN. Produktloggen tillåter nu bara författade diagnostikmeddelanden från produktens egna namespaces. Ett isolerat test matar råa notifieringar, transportfel och parserrader med falska hemlighetsmarkörer och verifierar att de inte skrivs, samtidigt som generiska produktvarningar behålls. Den separata åtgärdsloggen är oförändrad.
+
+Efter godkänd granskning av PR #7 hämtar även alla Claude-hookingångar sin befintliga token enbart från Credential Manager. Installationsordningen rättades så att tidigare hookinställningar och miljöreserv bevaras om filbytet misslyckas. Ett deterministiskt Windows-prov låser slutmålet utan delete-share och verifierar felvägen samt säkerhetskopian. Det lokala syntetiska Claude-protokollprovet har en egen relay och läser eller ändrar inga verkliga credentials. MCP-token och hook-token förblir separata.
