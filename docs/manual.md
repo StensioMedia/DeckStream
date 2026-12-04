@@ -111,6 +111,8 @@ Utan manuellt val används den ledare eller fristående session som senast behö
 
 För riktade agentkommandon behöver Claude köras i en psmux-panel, psmux vara aktiverat och panelens identitet vara känd. DeckStream använder sessionsnamn och panel-id för att nå rätt panel även när ett annat Windows-fönster har fokus. Om detta saknas visar knappen **Ingen panel** eller **psmux av** och kommandot spärras.
 
+Paneltext som börjar med `-` spärras med ett felmeddelande innan psmux startas. I psmux 3.4 kan sådan text tolkas som kommandoflaggor och ge fel innehåll i panelen. Begränsningen gäller även egna psmux-mallar.
+
 **+ Claude** öppnar som standard en ny Windows Terminal-flik. Sessionsstatus och behörighetsfrågor fungerar där, men riktade textkommandon kräver en känd psmux-panel.
 
 ### Besvara frågor

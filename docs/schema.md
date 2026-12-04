@@ -45,7 +45,7 @@ Välj typ med `type`. Alla fält som visas i tabellen är obligatoriska om inget
 | `mcp` | `id` ur `config.mcp.bindings`. Använder kopplingens minsta bekräftelse. |
 | `hotkey` | `keys`, en lista med tangentnamn som trycks tillsammans, exempelvis `["Ctrl","C"]`. |
 | `text` | `text`, strängen att skriva. |
-| `pane` | En av `text` och `key`. För text kan `enter: true` skicka Enter efteråt. Förvalet är false. Åtgärden kräver aktiverat psmux och en känd målpanel. |
+| `pane` | En av `text` och `key`. För text kan `enter: true` skicka Enter efteråt. Förvalet är false. Åtgärden kräver aktiverat psmux och en känd målpanel. Text som börjar med `-` spärras före processstart eftersom psmux 3.4 kan tolka den som kommandoflaggor. |
 | `ssh` | `server` ur `config.servers` och `command`, exempelvis `restart nginx`. |
 | `http` | `url`, valfri `method` (GET, HEAD, POST, PUT, PATCH, DELETE eller OPTIONS, förval GET), valfri `body` som text och valfritt namn på en hemlighet i `secret`. |
 | `open` | `target`, en HTTP(S)-adress eller `deckstream:settings`, `deckstream:status`, `deckstream:reload`. |

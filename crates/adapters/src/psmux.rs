@@ -14,6 +14,13 @@ impl PaneSender for Psmux {
         target: &PaneTarget,
         command: PaneCommand<'_>,
     ) -> io::Result<()> {
+        // psmux 3.4 interprets these payloads as flags even after -l and --.
+        if matches!(command, PaneCommand::Text(text) if text.starts_with('-')) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Paneltext som börjar med '-' spärras: psmux 3.4 kan tolka texten som kommandoflaggor.",
+            ));
+        }
         let args = arguments(config, target, command)?;
         run_psmux(&args).await
     }
@@ -116,6 +123,27 @@ mod tests {
                 session: session.map(String::from),
             };
             assert!(qualified_pane(&target).is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn leading_dash_text_is_rejected_before_starting_any_process() {
+        let mut config = PsmuxConfig::default();
+        config.send_text[0] = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/psmux-must-not-start/does-not-exist.exe")
+            .to_string_lossy()
+            .into_owned();
+        let target = PaneTarget {
+            id: "%1".into(),
+            session: Some("isolated-test".into()),
+        };
+        for text in ["-", "-t", "-R", "--", "-leading text", "-räksmörgås 😀"] {
+            let error = Psmux
+                .send(&config, &target, PaneCommand::Text(text))
+                .await
+                .unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::InvalidInput, "{text}");
+            assert!(error.to_string().contains("psmux 3.4"));
         }
     }
 }
