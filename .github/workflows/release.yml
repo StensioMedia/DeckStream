@@ -11,24 +11,56 @@ jobs:
   checks:
     if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/check.yml
-  verify:
+  fetch:
     needs: checks
     runs-on: windows-latest
+    permissions:
+      contents: write # GitHub requires push access to see draft releases
     outputs:
       id: ${{ steps.candidate.outputs.id }}
       assets: ${{ steps.candidate.outputs.assets }}
+      version: ${{ steps.candidate.outputs.version }}
+      sums: ${{ steps.candidate.outputs.sums }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Verify the signed draft and smoke-test its packaged application
+      - name: Fetch the draft for the current tag and verify GitHub asset digests
         id: candidate
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./tools/release-draft.ps1 -Mode Verify
+        run: ./tools/release-draft.ps1 -Mode Fetch
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: upload
+        with:
+          name: signed-draft-${{ github.run_attempt }}
+          path: ${{ steps.candidate.outputs.directory }}/*
+          if-no-files-found: error
+          retention-days: 1
+  verify:
+    needs: fetch
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.fetch.outputs.artifact }}
+          path: candidate
+          merge-multiple: true
+      - name: Verify the transferred bytes, signature and packaged application
+        shell: pwsh
+        env:
+          EXPECTED_SUMS: ${{ needs.fetch.outputs.sums }}
+          EXPECTED_VERSION: ${{ needs.fetch.outputs.version }}
+        run: ./tools/check-release.ps1 -Directory candidate -Version $env:EXPECTED_VERSION -ExpectedManifestHash $env:EXPECTED_SUMS
   publish:
-    needs: verify
+    needs: [fetch, verify]
     runs-on: windows-latest
     permissions:
       contents: write
@@ -40,6 +72,6 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          VERIFIED_ID: ${{ needs.verify.outputs.id }}
-          VERIFIED_ASSETS: ${{ needs.verify.outputs.assets }}
+          VERIFIED_ID: ${{ needs.fetch.outputs.id }}
+          VERIFIED_ASSETS: ${{ needs.fetch.outputs.assets }}
         run: ./tools/release-draft.ps1 -Mode Publish -VerifiedId $env:VERIFIED_ID -VerifiedAssets $env:VERIFIED_ASSETS

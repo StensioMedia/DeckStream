@@ -1,5 +1,5 @@
 param(
-    [Parameter(Mandatory)][ValidateSet('Verify', 'Publish')][string]$Mode,
+    [Parameter(Mandatory)][ValidateSet('Fetch', 'Publish')][string]$Mode,
     [string]$VerifiedId,
     [string]$VerifiedAssets
 )
@@ -52,6 +52,8 @@ foreach ($asset in $candidate.assets) {
     $actual = (Get-FileHash -LiteralPath (Join-Path $directory.FullName $asset.name)).Hash.ToLowerInvariant()
     if ("sha256:$actual" -cne $asset.digest) { throw "Filen $($asset.name) ändrades under hämtningen." }
 }
-& "$PSScriptRoot/check-release.ps1" -Directory $directory.FullName -Version $version
+"directory=$($directory.FullName)" >> $env:GITHUB_OUTPUT
+"version=$version" >> $env:GITHUB_OUTPUT
+"sums=$((Get-FileHash -LiteralPath (Join-Path $directory.FullName 'SHA256SUMS.txt')).Hash)" >> $env:GITHUB_OUTPUT
 "id=$id" >> $env:GITHUB_OUTPUT
 "assets=$assets" >> $env:GITHUB_OUTPUT

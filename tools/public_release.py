@@ -15,7 +15,7 @@ PUBLIC_FILES = (
     "server-scripts/deck-run", "server-scripts/test-deck-run.sh",
     "tools/build-manual.py", "tools/check.ps1", "tools/check-size.ps1",
     "tools/artifact-signing.json", "tools/sign.ps1", "tools/check-signature.ps1",
-    "tools/check-release.ps1", "tools/release-draft.ps1", "tools/test-release-candidate.ps1", "tools/test-packaged-app.ps1",
+    "tools/check-release.ps1", "tools/release-draft.ps1", "tools/test-release-candidate.ps1", "tools/test-release-draft.ps1", "tools/test-packaged-app.ps1",
     "tools/package.ps1", "tools/package-zip.py", "tools/package-source.py",
     "tools/public_release.py", "tools/test-public-release.py",
     "tools/test-ssh-settings.ps1",
