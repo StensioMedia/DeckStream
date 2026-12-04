@@ -1,8 +1,9 @@
 # Skapar det fristående Windows-paketet från det låsta Rust-bygget.
-param([string]$Python = 'python')
+param([string]$Python = 'python', [string]$SigningMetadata)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $previousFlags = $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS
+if ($SigningMetadata) { $SigningMetadata = (Resolve-Path -LiteralPath $SigningMetadata).Path }
 Push-Location $root
 try {
     $env:CARGO_HOME = Join-Path $root 'target/cargo-home'
@@ -26,7 +27,15 @@ try {
     [IO.File]::WriteAllText($file, ($metadata -join [Environment]::NewLine), [Text.UTF8Encoding]::new($false))
     & $Python -B tools/package-source.py
     if ($LASTEXITCODE) { throw 'Källexporten eller PDF-bygget misslyckades.' }
-    & $Python -B tools/package-zip.py --binary (Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release/deckstream.exe')
+    $binary = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/release/deckstream.exe'
+    if ($SigningMetadata) {
+        $staging = New-Item -ItemType Directory -Force -Path (Join-Path $root 'target/signing')
+        $signed = Join-Path $staging.FullName 'deckstream.exe'
+        Copy-Item -LiteralPath $binary -Destination $signed -Force
+        & "$PSScriptRoot/sign.ps1" -File $signed -SigningMetadata $SigningMetadata
+        $binary = $signed
+    }
+    & $Python -B tools/package-zip.py --binary $binary
     if ($LASTEXITCODE) { throw 'Paketeringen misslyckades.' }
     & $Python -B -c 'import sys; sys.path.insert(0, "tools"); from public_release import write_checksums; write_checksums()'
     if ($LASTEXITCODE) { throw 'Kontrollsummorna kunde inte skapas.' }

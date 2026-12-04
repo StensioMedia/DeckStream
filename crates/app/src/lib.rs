@@ -173,6 +173,7 @@ fn data_dir(args: &[String]) -> Result<PathBuf, Error> {
 }
 fn cli(args: &[String]) -> Result<bool, Error> {
     match args {
+        [c] if c == "--version" => println!("DeckStream {}", env!("CARGO_PKG_VERSION")),
         [c] if c == "--help" => {
             println!(
                 "DeckStream  --virtual  --open  --data-dir KATALOG  --install  --uninstall [--purge-secrets]  --uninstall-hooks  --mcp"

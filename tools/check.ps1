@@ -15,6 +15,7 @@ try {
     & "$PSScriptRoot/test-ssh-settings.ps1"
     & "$PSScriptRoot/test-codex-review.ps1"
     & "$PSScriptRoot/test-launcher.ps1"
+    & "$PSScriptRoot/test-release-candidate.ps1"
 
     $failures = @()
     foreach ($manifest in @('Cargo.toml', 'tools/usb-probe/Cargo.toml')) {
