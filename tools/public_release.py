@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC_FILES = (
     ".gitattributes", ".gitignore", "Cargo.toml", "Cargo.lock", "clippy.toml", "deny.toml",
-    "LICENSE", "README.md", "GLOSSARY.md", "Starta DeckStream.cmd", "manual.pdf",
+    "LICENSE", "README.md", "README.en.md", "GLOSSARY.md", "Starta DeckStream.cmd", "manual.pdf",
     "docs/manual.md", "docs/schema.md", "docs/server-setup.md", "docs/release.md",
     "server-scripts/deck-run", "server-scripts/test-deck-run.sh",
     "tools/build-manual.py", "tools/check.ps1", "tools/check-size.ps1",
@@ -24,7 +24,7 @@ PUBLIC_FILES = (
     "tools/test-editor-mcp.mjs",
     "docs/reviews/mcp-server.md", "docs/reviews/arkitektur-v020.md",
     "tools/usb-probe/Cargo.toml", "tools/usb-probe/Cargo.lock", "tools/usb-probe/src/main.rs",
-    ".github/workflows/check.yml", ".github/workflows/release.yml",
+    ".github/dependabot.yml", ".github/workflows/check.yml", ".github/workflows/release.yml",
 )
 PUBLIC_TREES = {
     "crates": {".rs", ".toml", ".json", ".ps1"},
@@ -33,7 +33,7 @@ PUBLIC_TREES = {
     "assets/fonts": {".ttf", ".txt"},
 }
 RUNTIME_FILES = (
-    "LICENSE", "README.md", "Starta DeckStream.cmd", "manual.pdf",
+    "LICENSE", "README.md", "README.en.md", "Starta DeckStream.cmd", "manual.pdf",
     "docs/manual.md", "docs/schema.md", "docs/server-setup.md", "docs/release.md",
     "server-scripts/deck-run",
     "docs/mcp.md",

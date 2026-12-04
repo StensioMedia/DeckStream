@@ -33,7 +33,7 @@ fn lifecycle_selection_follows_creation_manual_choice_then_last_question() {
     send(
         &mut agents,
         "SessionStart",
-        json!({"session_id":"B","cwd":"H:\\dev\\Brain\\"}),
+        json!({"session_id":"B","cwd":"C:\\work\\project\\"}),
         0,
     );
     send(
@@ -42,7 +42,7 @@ fn lifecycle_selection_follows_creation_manual_choice_then_last_question() {
         json!({"session_id":"A","cwd":"/repos/Deck"}),
         1,
     );
-    assert_eq!(agents.sessions()[0].name, "Brain");
+    assert_eq!(agents.sessions()[0].name, "project");
     assert!(agents.selected().is_none());
     send(&mut agents, "Elicitation", json!({"session_id":"A"}), 2);
     assert_eq!(agents.selected().unwrap().id, "A");
