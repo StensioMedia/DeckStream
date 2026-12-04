@@ -17,7 +17,8 @@ if (Compare-Object $sums (Get-Content -LiteralPath (Join-Path $Directory 'SHA256
 }
 
 # Kör bara den verifierade exe-filen, i en isolerad mapp utan andra binärer från arkivet.
-$smoke = New-Item -ItemType Directory -Path (Join-Path $Directory "../smoke-$([guid]::NewGuid())")
+$root = Join-Path (Split-Path $PSScriptRoot -Parent) 'target/release-verify'
+$smoke = New-Item -ItemType Directory -Force -Path (Join-Path $root ([guid]::NewGuid().ToString()))
 $exe = Join-Path $smoke.FullName 'deckstream.exe'
 $zip = [IO.Compression.ZipFile]::OpenRead((Join-Path $Directory $packages[0]))
 try {
