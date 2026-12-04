@@ -17,7 +17,10 @@ class PublicReleaseTests(unittest.TestCase):
     def test_export_contains_no_history_evidence_or_operations(self):
         names = {path.relative_to(ROOT).as_posix() for path in public_paths()}
         self.assertTrue(set(PUBLIC_FILES).issubset(names))
-        self.assertFalse(any(name.startswith((".git/", "docs/reviews/", "target/")) for name in names))
+        self.assertFalse(any(name.startswith((".git/", "docs/reviews/evidence/", "target/")) for name in names))
+        self.assertEqual({name for name in names if name.startswith("docs/reviews/")}, {
+            "docs/reviews/mcp-server.md", "docs/reviews/arkitektur-v020.md",
+        })
         self.assertNotIn("BYGGPLAN.md", names)
         self.assertNotIn("tools/kora-serverkommando.ps1", names)
         self.assertNotIn("server-scripts/enable-deck-controls.sh", names)
