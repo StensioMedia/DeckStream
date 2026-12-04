@@ -10,7 +10,7 @@ Packa upp hela Windows-utgåvan på en beständig plats. Avsluta Elgatos app om 
 .\deckstream.exe --open
 ```
 
-Öppna redigeraren igen via **Öppna redigeraren** i DeckStreams ikon vid klockan. Webbservern lyssnar bara på den egna datorn, normalt `127.0.0.1:47600`. Systemfältsmenyn öppnar en inloggad lokal session. Ett andra exemplar av programmet kan inte köras i samma Windows-session.
+Öppna redigeraren igen via **Öppna redigeraren** i DeckStreams ikon vid klockan. Webbservern lyssnar bara på den egna datorn, normalt `127.0.0.1:47600`. Varje öppning ger en ny engångslänk. En redan inloggad flik fortsätter fungera. Ett andra exemplar av programmet kan inte köras i samma Windows-session.
 
 En egen datakatalog kan väljas med `--data-dir .\mina-inställningar`. Välj samma datakatalog vid varje start och när du installerar autostart. Om det redan finns en syskonmapp `DeckStream-data` bredvid programmets mapp, med en `config.json`, använder startfilen automatiskt den katalogen. Annars används standardkatalogen i AppData. Direktstart av exe-filen kräver fortsatt `--data-dir` för att välja en egen katalog.
 
