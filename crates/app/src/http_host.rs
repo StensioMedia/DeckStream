@@ -4,7 +4,7 @@ use std::{
     io,
     net::Ipv4Addr,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicU16, Ordering},
     },
 };
@@ -17,7 +17,7 @@ use tokio::{
 pub struct HttpHost {
     port: AtomicU16,
     hook: String,
-    login: String,
+    login: Arc<Mutex<Option<String>>>,
     cookie: String,
     rebind: mpsc::UnboundedSender<TcpListener>,
 }
@@ -31,7 +31,7 @@ impl HttpHost {
             Self {
                 port: AtomicU16::new(port),
                 hook,
-                login: token()?,
+                login: Arc::new(Mutex::new(None)),
                 cookie: token()?,
                 rebind,
             },
@@ -41,8 +41,14 @@ impl HttpHost {
     pub fn port(&self) -> u16 {
         self.port.load(Ordering::Acquire)
     }
-    pub fn url(&self) -> String {
-        format!("http://127.0.0.1:{}/ui?t={}", self.port(), self.login)
+    pub fn url(&self) -> io::Result<String> {
+        let token = token()?;
+        let url = format!("http://127.0.0.1:{}/ui?t={token}", self.port());
+        *self
+            .login
+            .lock()
+            .map_err(|_| io::Error::other("Redigerarens inloggning är låst"))? = Some(token);
+        Ok(url)
     }
     pub async fn prepare(old: u16, new: u16) -> io::Result<Option<TcpListener>> {
         if old == new {
@@ -82,7 +88,7 @@ pub fn run(
                     String::new()
                 }
             };
-            let router = deckstream_server::make_router_with_mcp(
+            let router = deckstream_server::make_router_with_login(
                 Arc::new(svc.clone()),
                 addr.port(),
                 h.hook.clone(),
