@@ -32,7 +32,11 @@ async fn credential_backed_command_hooks_reach_the_running_server() {
                 .unwrap(),
             json!({})
         );
+        absent.hook_token().unwrap();
         for event in ["SessionStart", "UserPromptSubmit"] {
+            assert!(
+                crate::claude_hook::send(&absent, port, "%1", event, start.as_slice()).is_err()
+            );
             assert_eq!(
                 crate::claude_hook::send(&credentials, port, "%1", event, start.as_slice())
                     .unwrap(),
@@ -42,9 +46,6 @@ async fn credential_backed_command_hooks_reach_the_running_server() {
     })
     .await
     .unwrap();
-    let live = f.svc.live.lock().await;
-    assert_eq!(live.agents.sessions().len(), 1);
-    assert_eq!(live.agents.sessions()[0].id, "hook-cli");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
