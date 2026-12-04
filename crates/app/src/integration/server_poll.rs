@@ -2,7 +2,15 @@ use super::*;
 use tokio::time::timeout;
 
 fn settings(quick: &TcpListener, stalled: &TcpListener) -> files::Settings {
-    let http = |server, expect| json!({"tile":{"type":"http","server":server,"expect":expect}});
+    let http = |server: &str, expect| {
+        let mut button = json!({"tile":{"type":"http","server":server,"expect":expect}});
+        if server == "quick" {
+            // Testa statusfärg och oberoende uppdateringar, inte curl-startens latens.
+            // Gränsen ligger över HTTP-anropets deadline på tio sekunder.
+            button["tile"]["warn_ms"] = json!(60_000);
+        }
+        button
+    };
     let layout = json!({"home":"home","pages":[
         {"id":"home","name":"Hem","keys":{
             "0":{"action":{"type":"page","id":"servers"}}
@@ -43,21 +51,33 @@ async fn wait_for_state(f: &Fixture, limit: Duration, ready: impl Fn(&Value) -> 
 }
 
 async fn wait_for_border(f: &mut Fixture, key: usize, rgb: [u8; 3]) {
-    timeout(Duration::from_secs(5), async {
+    let mut seen = std::collections::BTreeSet::new();
+    let ready = timeout(Duration::from_secs(5), async {
         loop {
             let png = Arc::clone(&f.frames.borrow_and_update().keys[key]);
             if !png.is_empty() {
                 let img = image::load_from_memory(&png).unwrap().to_rgb8();
                 assert_eq!(img.dimensions(), (96, 96));
-                if img.get_pixel(48, 0).0 == rgb {
+                let pixel = img.get_pixel(48, 0).0;
+                seen.insert(pixel);
+                if pixel == rgb {
                     return;
                 }
             }
             f.frames.changed().await.unwrap();
         }
     })
-    .await
-    .expect("Förväntad knappbild uteblev");
+    .await;
+    if ready.is_err() {
+        let live = f.svc.live.lock().await;
+        let views = live
+            .views(live.navigation.current(), &live.settings, f.svc.now())
+            .unwrap();
+        panic!(
+            "Förväntad knappbild uteblev: key={key}, expected={rgb:?}, seen={seen:?}, view={:?}, tiles={:?}",
+            views[key], live.tiles
+        );
+    }
 }
 
 async fn assert_alarm(f: &Fixture, expected_sub: &str, muted: bool) {
