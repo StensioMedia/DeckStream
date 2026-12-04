@@ -10,7 +10,7 @@ Packa upp hela Windows-utgåvan på en beständig plats. Avsluta Elgatos app om 
 .\deckstream.exe --open
 ```
 
-Öppna redigeraren igen via **Öppna redigeraren** i DeckStreams ikon vid klockan. Webbservern lyssnar bara på den egna datorn, normalt `127.0.0.1:47600`. Systemfältsmenyn öppnar en inloggad lokal session. Ett andra exemplar av programmet kan inte köras i samma Windows-session.
+Öppna redigeraren igen via **Öppna redigeraren** i DeckStreams ikon vid klockan. Webbservern lyssnar bara på den egna datorn, normalt `127.0.0.1:47600`. Varje öppning ger en ny engångslänk. En redan inloggad flik fortsätter fungera. Ett andra exemplar av programmet kan inte köras i samma Windows-session.
 
 En egen datakatalog kan väljas med `--data-dir .\mina-inställningar`. Välj samma datakatalog vid varje start och när du installerar autostart. Om det redan finns en syskonmapp `DeckStream-data` bredvid programmets mapp, med en `config.json`, använder startfilen automatiskt den katalogen. Annars används standardkatalogen i AppData. Direktstart av exe-filen kräver fortsatt `--data-dir` för att välja en egen katalog.
 
@@ -103,7 +103,7 @@ Välj **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-in
 
 När de nya hookinställningarna har sparats tar installationen bort en eventuell äldre användarmiljövariabel med namnet `DECKSTREAM_TOKEN`. Nya hookanrop hämtar alltid sin token från Credential Manager. Vid uppgradering kan redan öppna processer ha kvar en ärvd kopia tills de avslutas; en ut- och inloggning rensar alla sådana kopior. Det behövs inte vid en nyinstallation.
 
-Välj **Ta bort Claude Code-hooks** eller kör `deckstream.exe --uninstall-hooks` för att ta bort enbart DeckStreams poster ur Claude-inställningarna. Den gamla filen säkerhetskopieras före ändringen. Starta om Claude efteråt.
+Välj **Ta bort Claude Code-hooks** eller kör `deckstream.exe --uninstall-hooks` för att ta bort enbart DeckStreams poster ur Claude-inställningarna. Efter installation eller borttagning behålls de fem senaste tidsstämplade kopiorna av `settings.json` i Claude-katalogen. Starta om Claude efteråt.
 
 Varje hook startar `deckstream.exe`, som hämtar Windows-kontots befintliga token från Credential Manager och skickar händelsen till den lokala DeckStream-instansen. Starta om Claude efter installationen. Installera om hookarna om exe-filen flyttas eller porten ändras. Om DeckStream är stängt lämnar hooken ett tomt svar så att terminalens normala hantering gäller.
 
