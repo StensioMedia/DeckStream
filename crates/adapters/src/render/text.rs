@@ -85,8 +85,7 @@ fn label(s: &mut Surface, text: &str, y: i32, h: i32, color: Color) {
     let text: String = text.chars().take(256).collect();
     for size in (9..=17).rev() {
         s.font(Face::Label, size);
-        let width = s.width(&text);
-        if width <= 86 && !text.contains(['\r', '\n']) {
+        if !text.contains(['\r', '\n']) && s.width(&text) <= 86 {
             return s.center(&text, y + (h - size) / 2, color);
         }
         let line_h = s.line_height();

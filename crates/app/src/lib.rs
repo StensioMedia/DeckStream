@@ -10,6 +10,7 @@ mod http_host;
 #[cfg(test)]
 mod integration;
 mod live;
+mod logging;
 mod mcp;
 mod panel_gates;
 mod screen;
@@ -23,6 +24,9 @@ use deckstream_adapters::{
     device::{DeckEvent, DeckFrame},
     windows::desktop::{self, Desktop},
 };
+#[cfg(test)]
+use logging::install_panic_handler;
+use logging::setup_logging;
 use std::{
     env, io,
     path::PathBuf,
@@ -255,44 +259,4 @@ async fn start(
     tokio::spawn(screen::tick(service.clone(), frames));
     let watcher = watch::watch(service.clone())?;
     Ok((service, (rx, tx), server, watcher, logs))
-}
-fn setup_logging(
-    root: &std::path::Path,
-) -> io::Result<tracing_appender::non_blocking::WorkerGuard> {
-    std::fs::create_dir_all(root.join("logs"))?;
-    let rolling = tracing_appender::rolling::Builder::new()
-        .rotation(tracing_appender::rolling::Rotation::DAILY)
-        .filename_prefix("deckstream")
-        .max_log_files(7)
-        .build(root.join("logs"))
-        .map_err(io::Error::other)?;
-    let (writer, guard) = tracing_appender::non_blocking(rolling);
-    let _ = tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_writer(writer)
-        .try_init();
-    if !cfg!(test) {
-        install_panic_handler(root);
-    }
-    Ok(guard)
-}
-fn install_panic_handler(root: &std::path::Path) {
-    let crash = root.join("panic.log");
-    std::panic::set_hook(Box::new(move |info| {
-        use std::io::Write;
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&crash)
-        {
-            let _ = writeln!(
-                f,
-                "{} {info}\n{}",
-                wall_time::timestamp(),
-                std::backtrace::Backtrace::force_capture()
-            );
-            let _ = f.sync_all();
-        }
-        std::process::exit(101);
-    }));
 }

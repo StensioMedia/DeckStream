@@ -1,4 +1,6 @@
+mod cache;
 use crate::{files::icon_path, service::Service};
+use cache::RenderCache;
 use deckstream_adapters::{
     device::{DeckEvent, DeckFrame},
     render,
@@ -7,6 +9,8 @@ use deckstream_adapters::{
 use deckstream_core::runtime::KeyView;
 use std::{io, path::Path, sync::Arc, time::Duration};
 use tokio::sync::{mpsc, watch};
+
+type RenderedFrame = (Vec<KeyView>, Vec<Arc<Vec<u8>>>, RenderCache);
 
 pub fn image(root: &Path, view: &KeyView) -> io::Result<Vec<u8>> {
     let icon = view
@@ -58,7 +62,7 @@ pub async fn tick(service: Service, frame: watch::Sender<DeckFrame>) {
     let mut delay = Duration::ZERO;
     let mut poller = None::<Poller>;
     let mut revision = 0;
-    let mut icon_revision = 0;
+    let mut cache = RenderCache::default();
     let mut previous = Vec::new();
     let mut output = frame.borrow().clone();
     loop {
@@ -67,13 +71,11 @@ pub async fn tick(service: Service, frame: watch::Sender<DeckFrame>) {
         let mut l = service.live.lock().await;
         if revision != l.revision {
             revision = l.revision;
-            previous.clear();
             poller = (!service.virtual_mode || service.live_io)
                 .then(|| Poller::start(&l.settings.layout, &l.settings.config));
         }
-        if icon_revision != l.icon_revision {
+        if cache.set_revision(l.revision, l.icon_revision) {
             previous.clear();
-            icon_revision = l.icon_revision;
         }
         if let Some(p) = &mut poller {
             l.tiles.extend(p.drain())
@@ -94,10 +96,12 @@ pub async fn tick(service: Service, frame: watch::Sender<DeckFrame>) {
                 views,
                 std::mem::take(&mut previous),
                 output.keys.clone(),
+                std::mem::take(&mut cache),
             )
             .await;
-            if let Ok((v, keys)) = next {
+            if let Ok((v, keys, rendered_cache)) = next {
                 previous = v;
+                cache = rendered_cache;
                 output = DeckFrame {
                     keys,
                     brightness: bright,
@@ -161,22 +165,24 @@ async fn render_changed(
     views: Vec<KeyView>,
     old: Vec<KeyView>,
     last: Vec<Arc<Vec<u8>>>,
-) -> Result<(Vec<KeyView>, Vec<Arc<Vec<u8>>>), tokio::task::JoinError> {
+    cache: RenderCache,
+) -> io::Result<RenderedFrame> {
+    render_changed_with(views, old, last, cache, move |view| image(&root, view)).await
+}
+
+async fn render_changed_with(
+    views: Vec<KeyView>,
+    old: Vec<KeyView>,
+    last: Vec<Arc<Vec<u8>>>,
+    mut cache: RenderCache,
+    draw: impl FnMut(&KeyView) -> io::Result<Vec<u8>> + Send + 'static,
+) -> io::Result<RenderedFrame> {
     tokio::task::spawn_blocking(move || {
-        let keys = views
-            .iter()
-            .enumerate()
-            .map(|(i, v)| {
-                if old.get(i) == Some(v) {
-                    last[i].clone()
-                } else {
-                    Arc::new(image(&root, v).unwrap_or_default())
-                }
-            })
-            .collect();
-        (views, keys)
+        let keys = cache.frame(&views, &old, &last, draw)?;
+        Ok((views, keys, cache))
     })
     .await
+    .map_err(io::Error::other)?
 }
 
 fn tick_buttons(l: &mut crate::live::Live, now: u64) -> (Vec<crate::live::Bound>, u8) {
@@ -241,5 +247,47 @@ mod tests {
             refresh_delay(&Ok(vec![view]), None, 1190),
             Duration::from_millis(250)
         );
+    }
+
+    #[tokio::test]
+    async fn a_failed_frame_preserves_old_output_and_retries_the_changed_views() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let count = Arc::new(AtomicUsize::new(0));
+        let calls = count.clone();
+        let draw = move |_: &KeyView| {
+            if calls.fetch_add(1, Ordering::SeqCst) == 1 {
+                Err(io::Error::other("temporary PNG failure"))
+            } else {
+                Ok(vec![42])
+            }
+        };
+        let views: Vec<_> = ["first", "second"]
+            .map(|label| KeyView {
+                label: label.into(),
+                ..Default::default()
+            })
+            .into();
+        let old_image = Arc::new(vec![7]);
+        let old_output = vec![old_image.clone(); 2];
+        let mut previous = vec![KeyView::default(); 2];
+        let mut cache = RenderCache::default();
+        let failed = render_changed_with(
+            views.clone(),
+            std::mem::take(&mut previous),
+            old_output.clone(),
+            std::mem::take(&mut cache),
+            draw.clone(),
+        )
+        .await;
+        assert!(failed.is_err());
+        assert!(previous.is_empty());
+        assert_eq!(*old_image, vec![7]);
+        let (rendered, keys, _) =
+            render_changed_with(views.clone(), previous, old_output, cache, draw)
+                .await
+                .unwrap();
+        assert_eq!(rendered, views);
+        assert!(keys.iter().all(|image| image.as_slice() == [42]));
+        assert_eq!(count.load(Ordering::SeqCst), 4);
     }
 }

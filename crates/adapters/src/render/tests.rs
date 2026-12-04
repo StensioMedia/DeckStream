@@ -9,6 +9,24 @@ fn bitmap(view: &KeyView, icon: Option<&[u8]>) -> RgbImage {
 }
 
 #[test]
+fn explicit_label_line_breaks_preserve_the_same_pixels_as_natural_wrapping() {
+    let view = KeyView {
+        glyph: "CC".into(),
+        label: "Första andra".into(),
+        style: "idle".into(),
+        ..Default::default()
+    };
+    let expected = bitmap(&view, None);
+    for label in ["Första\nandra", "Första\randra", "Första\r\nandra"] {
+        let multiline = KeyView {
+            label: label.into(),
+            ..view.clone()
+        };
+        assert_eq!(bitmap(&multiline, None), expected, "{label:?}");
+    }
+}
+
+#[test]
 fn shared_png_renders_blank_colored_and_armed_keys_at_xl_size() {
     let black = bitmap(
         &KeyView {
