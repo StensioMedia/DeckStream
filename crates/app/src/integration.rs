@@ -55,6 +55,29 @@ async fn removing_hooks_requires_an_authenticated_editor_and_a_windows_instance(
     assert!(response.body.contains("vanliga Windows-instansen"));
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn editor_login_links_are_single_use_even_under_concurrent_exchange() {
+    let f = Fixture::new().await;
+    let url = || {
+        let link = f.svc.http.url().unwrap();
+        format!("/ui{}", link.split_once("/ui").unwrap().1)
+    };
+    let stale = url();
+    let fresh = url();
+    assert_eq!(f.request("GET", &stale, "", "").await.code, 401);
+    let (a, b) = tokio::join!(
+        f.request("GET", &fresh, "", ""),
+        f.request("GET", &fresh, "", "")
+    );
+    let mut codes = [a.code, b.code];
+    codes.sort();
+    assert_eq!(codes, [303, 401]);
+    let cookie = format!("Cookie: {}\r\n", f.cookie);
+    assert_eq!(f.request("GET", &fresh, &cookie, "").await.code, 401);
+    assert_eq!(f.request("GET", "/ui", &cookie, "").await.code, 200);
+    assert_eq!(f.request("GET", &url(), "", "").await.code, 303);
+}
+
 impl Reply {
     fn json(&self) -> Value {
         serde_json::from_str(&self.body).expect("JSON-svar")
@@ -89,7 +112,7 @@ impl Fixture {
             _server,
             _logs,
         };
-        let link = fixture.svc.http.url();
+        let link = fixture.svc.http.url().unwrap();
         let url = link.split_once("/ui").unwrap().1;
         let login = fixture.request("GET", &format!("/ui{url}"), "", "").await;
         assert_eq!(login.code, 303);
@@ -276,7 +299,7 @@ async fn browser_against_real_server() {
     let result = tokio::process::Command::new("node")
         .arg("tools/test-editor-live.mjs")
         .current_dir(root)
-        .env("DECKSTREAM_TEST_URL", f.svc.http.url())
+        .env("DECKSTREAM_TEST_URL", f.svc.http.url().unwrap())
         .env(
             "DECKSTREAM_TEST_LAYOUT",
             f.svc.files.root.join("layout.json"),
