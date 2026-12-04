@@ -1,0 +1,29 @@
+[package]
+name = "deckstream"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+deckstream-core = { path = "../core" }
+deckstream-adapters = { path = "../adapters" }
+deckstream-server = { path = "../server" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+getrandom = "0.3"
+base64 = "0.22"
+time = { version = "0.3", features = ["formatting", "local-offset"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+notify = "8"
+tracing = "0.1"
+tracing-appender = "0.2"
+tracing-subscriber = { version = "0.3", features = ["fmt"] }
+
+[dev-dependencies]
+rmcp.workspace = true

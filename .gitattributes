@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+server-scripts/deck-run text eol=lf
+*.ttf binary
+*.pdf binary
+*.zip binary

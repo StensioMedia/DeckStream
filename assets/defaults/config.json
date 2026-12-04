@@ -1,0 +1,156 @@
+{
+  "servers": {
+    "webb": {
+      "ssh_alias": "webb-deck",
+      "url": "https://webb.example.invalid"
+    },
+    "utskick": {
+      "ssh_alias": "utskick-deck",
+      "url": "https://utskick.example.invalid"
+    },
+    "pipeline": {
+      "ssh_alias": "pipeline-deck",
+      "url": "https://pipeline.example.invalid"
+    },
+    "api": {
+      "ssh_alias": "api-deck",
+      "url": "https://api.example.invalid"
+    },
+    "brain": {
+      "ssh_alias": "brain-deck",
+      "url": "https://brain.example.invalid"
+    }
+  },
+  "commands": {
+    "ny-claude": {
+      "label": "ny-claude",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "claude"
+      ],
+      "detached": true
+    },
+    "ny-codex": {
+      "label": "ny-codex",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "& (Get-Command codex.exe,codex.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source"
+      ],
+      "detached": true
+    },
+    "codex-review": {
+      "label": "codex-review",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "powershell.exe",
+        "-NoProfile",
+        "-Command",
+        "& (Get-Command codex.exe,codex.cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source review"
+      ],
+      "detached": true
+    },
+    "agent-team": {
+      "label": "agent-team",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "claude",
+        "Starta ett agentteam för projektet. Fråga mig vilket uppdrag teamet ska utföra."
+      ],
+      "detached": true
+    },
+    "psmux-lista": {
+      "label": "psmux-lista",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "cmd.exe",
+        "/k",
+        "psmux",
+        "list-sessions"
+      ],
+      "detached": true
+    },
+    "wsl": {
+      "label": "wsl",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "wsl.exe"
+      ],
+      "detached": true
+    },
+    "python": {
+      "label": "python",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "python"
+      ],
+      "detached": true
+    },
+    "resurs": {
+      "label": "resurs",
+      "run": [
+        "resmon.exe"
+      ],
+      "detached": true
+    },
+    "terminal-webb": {
+      "label": "terminal-webb",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "ssh",
+        "webb-admin"
+      ],
+      "detached": true
+    },
+    "terminal-utskick": {
+      "label": "terminal-utskick",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "ssh",
+        "utskick-admin"
+      ],
+      "detached": true
+    },
+    "terminal-pipeline": {
+      "label": "terminal-pipeline",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "ssh",
+        "pipeline-admin"
+      ],
+      "detached": true
+    },
+    "terminal-api": {
+      "label": "terminal-api",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "ssh",
+        "api-admin"
+      ],
+      "detached": true
+    },
+    "terminal-brain": {
+      "label": "terminal-brain",
+      "run": [
+        "wt.exe",
+        "new-tab",
+        "ssh",
+        "brain-admin"
+      ],
+      "detached": true
+    }
+  }
+}

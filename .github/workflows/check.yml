@@ -1,0 +1,57 @@
+name: DeckStream checks
+on: [push, pull_request, workflow_dispatch, workflow_call]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            target/cargo-home/registry
+            target/cargo-home/git
+            target/debug
+            target/release
+          key: ${{ runner.os }}-cargo-v1-${{ hashFiles('Cargo.lock', 'tools/usb-probe/Cargo.lock') }}
+      - run: python -m pip install reportlab
+      - run: python -B tools/package-source.py --check
+      - run: python -B tools/test-public-release.py
+      - run: rustup component add rustfmt clippy
+      - name: Install verified cargo-deny
+        run: |
+          $root = Join-Path $PWD 'target/ci-tools'
+          New-Item -ItemType Directory -Force $root | Out-Null
+          $archive = Join-Path $root 'cargo-deny.tar.gz'
+          Invoke-WebRequest 'https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.2/cargo-deny-0.22.2-x86_64-pc-windows-msvc.tar.gz' -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'DA696B3647F5A661D599807CADB13ED120E56FB421EE3EF113082C274194572C') { throw 'cargo-deny checksum mismatch' }
+          tar -xzf $archive -C $root
+          if ($LASTEXITCODE) { throw 'cargo-deny extraction failed' }
+          (Join-Path $root 'cargo-deny-0.22.2-x86_64-pc-windows-msvc') | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+      - run: ./tools/check.ps1 -RustOnly
+      - run: ./tools/package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeckStream-release
+          if-no-files-found: error
+          path: |
+            dist/DeckStream-Windows-x64.zip
+            dist/DeckStream-Source.zip
+            dist/SHA256SUMS.txt
+  debian-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: shellcheck server-scripts/deck-run server-scripts/test-deck-run.sh
+      - run: bash server-scripts/test-deck-run.sh

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="sv">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DeckStream · Redigerare</title>
+    <link rel="stylesheet" href="/ui/editor.css">
+    <script src="/ui/editor.js" defer></script>
+</head>
+<body>
+    <header class="top">
+        <div class="brand"><span class="brandmark" aria-hidden="true">▦</span> DeckStream</div>
+        <nav aria-label="Redigerare">
+            <button data-tab="layout" aria-current="page">Layout</button>
+            <button data-tab="config">Inställningar</button>
+            <button data-tab="status">Status</button>
+        </nav>
+        <span id="connection" role="status"></span>
+    </header>
+    <main>
+        <div id="notice" role="status" aria-live="polite"></div>
+        <section id="layout-view">
+            <div class="title">
+                <h1>Layout</h1>
+                <div class="actions">
+                    <button id="undo">Ångra senaste</button>
+                    <button class="primary" id="save">Spara</button>
+                </div>
+            </div>
+            <div class="studio">
+                <div class="canvas">
+                    <div class="toolbar">
+                        <label>Sida<select id="page"></select></label>
+                        <button id="show-page">Visa på decken</button>
+                    </div>
+                    <div class="deckframe">
+                        <div id="deck" aria-label="Knappar, fyra rader och åtta kolumner"></div>
+                    </div>
+                    <div id="drop-pages" class="page-tabs" aria-label="Välj sida under dragning"></div>
+                    <div class="toolbar tools">
+                        <button id="add-page">Ny sida</button>
+                        <button id="rename-page">Byt namn</button>
+                        <button id="delete-page">Ta bort sida</button>
+                    </div>
+                    <div class="toolbar">
+                        <button id="import">Importera layout</button>
+                        <button id="export">Exportera layout</button>
+                        <button id="reload">Läs om</button>
+                        <input id="import-file" type="file" accept=".json,application/json" hidden>
+                    </div>
+                </div>
+                <aside>
+                    <h2 id="selected-label">Knapp</h2>
+                    <div id="fields"></div>
+                </aside>
+            </div>
+        </section>
+        <section id="config-view" hidden>
+            <div class="title">
+                <h1>Inställningar</h1>
+                <button id="save-config" class="primary">Spara</button>
+            </div>
+            <section aria-labelledby="computer-title">
+                <h2 id="computer-title">Den här datorn</h2>
+                <button id="autostart" aria-describedby="autostart-status">Aktivera autostart</button>
+                <div id="autostart-status" class="setup-feedback" role="status"></div>
+                <button id="brain-ssh" aria-describedby="brain-ssh-status">Anslut Brain via SSH</button>
+                <div id="brain-ssh-status" class="setup-feedback" role="status"></div>
+            </section>
+            <div id="config-fields"></div>
+            <h2>Egna PNG-ikoner</h2>
+            <input id="icon-file" type="file" accept="image/png" aria-label="Välj en PNG-ikon">
+            <button id="upload">Ladda upp</button>
+            <h2>Hemligheter</h2>
+            <div id="secrets"></div>
+            <h2>Claude Code</h2>
+            <div id="hooks-status" class="setup-feedback" role="status" aria-live="polite" aria-atomic="true"></div>
+            <button id="hooks" aria-describedby="hooks-status">Installera Claude Code-hooks</button>
+        </section>
+        <section id="status-view" hidden>
+            <div class="title">
+                <h1>Status</h1>
+                <button id="copy-errors">Kopiera pollningsfel</button>
+                <button id="refresh">Uppdatera</button>
+            </div>
+            <div id="status-content"></div>
+        </section>
+    </main>
+    <dialog id="prompt">
+        <form method="dialog">
+            <label id="prompt-label" for="prompt-value"></label>
+            <input id="prompt-value">
+            <div class="actions">
+                <button type="button" id="cancel-prompt">Avbryt</button>
+                <button type="submit" value="ok" class="primary">OK</button>
+            </div>
+        </form>
+    </dialog>
+</body>
+</html>

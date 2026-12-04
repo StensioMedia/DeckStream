@@ -1,0 +1,7 @@
+[licenses]
+allow = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MPL-2.0", "Unicode-3.0", "Zlib"]
+# notify bevakar layout och konfiguration enligt byggplanen. Ny version granskas på nytt.
+exceptions = [{ crate = "notify@8.2.2", allow = ["CC0-1.0"] }]
+
+[licenses.private]
+ignore = true

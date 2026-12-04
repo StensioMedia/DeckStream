@@ -1,0 +1,19 @@
+[package]
+name = "deckstream-usb-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+deckstream-adapters = { path = "../../crates/adapters" }
+deckstream-core = { path = "../../crates/core" }
+elgato-streamdeck = "=0.14.0"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+too_many_lines = "deny"

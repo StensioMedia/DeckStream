@@ -1,0 +1,91 @@
+#!/bin/bash
+# Forced command for the dedicated deck account on Debian.
+set -euo pipefail
+shopt -s inherit_errexit
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C SYSTEMD_COLORS=0 SYSTEMD_PAGER=cat
+readonly allow_file=/etc/deck-run/allowed-services
+readonly systemctl=/usr/bin/systemctl
+readonly sudo=/usr/bin/sudo
+
+deny() {
+    logger -p authpriv.warning -t deck-run -- 'Nekat SSH-kommando' || true
+    exit 2
+}
+
+valid_unit() {
+    [[ $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9@_.:-]*$ ]]
+}
+
+cpu_snapshot() {
+    awk '/^cpu / {
+        for (n=2; n<=9; n++) total += $n
+        printf "%.0f %.0f\n", total, $5 + $6
+        exit
+    }' /proc/stat
+}
+
+cpu_percent() {
+    local before idle_before after idle_after
+    read -r before idle_before < <(cpu_snapshot)
+    # Medelvärde över fem sekunder dämpar korta CPU-toppar.
+    sleep 5
+    read -r after idle_after < <(cpu_snapshot)
+    awk -v ticks="$((after-before))" -v idle="$((idle_after-idle_before))" \
+        'BEGIN { if (ticks <= 0) exit 1; printf "%.1f", 100 * (ticks - idle) / ticks }'
+}
+
+timer_json() {
+    local unit=$1 last target result
+    last=$("$systemctl" show --value -p LastTriggerUSec "$unit")
+    target=$("$systemctl" show --value -p Triggers "$unit")
+    result=unknown
+    if valid_unit "$target"; then
+        result=$("$systemctl" show --value -p Result "$target")
+    fi
+    jq -nc --arg unit "$unit" --arg last "$last" --arg result "$result" \
+        '{timers:{($unit):{last:$last,result:$result}}}'
+}
+
+unit_json() {
+    local unit state
+    while IFS= read -r unit || [[ -n $unit ]]; do
+        [[ -z $unit || $unit == \#* ]] && continue
+        valid_unit "$unit" || return 1
+        state=$("$systemctl" show --value -p ActiveState "$unit")
+        jq -nc --arg unit "$unit" --arg state "$state" '{services:{($unit):$state}}'
+        if [[ $unit == *.timer ]]; then timer_json "$unit"; fi
+    done < "$allow_file"
+}
+
+metrics() {
+    local cpu mem disk load uptime failed apt units
+    cpu=$(cpu_percent)
+    mem=$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2; seen=1}
+        END {if (!seen || !t) exit 1; printf "%.1f", 100*(t-a)/t}' /proc/meminfo)
+    disk=$(df --local --exclude-type=tmpfs --exclude-type=devtmpfs --output=pcent,target |
+        jq -Rs 'split("\n")[1:] | map(select(length>0) | capture("^ *(?<pct>[0-9]+)% +(?<mount>.*)$") | .pct |= tonumber)')
+    load=$(awk '{printf "[%s,%s,%s]",$1,$2,$3}' /proc/loadavg)
+    uptime=$(awk '{printf "%.0f",int($1)}' /proc/uptime)
+    failed=$("$systemctl" --failed --no-legend --plain --no-pager list-units |
+        awk 'NF {print $1}' | jq -Rs 'split("\n") | map(select(length>0))')
+    apt=$(apt-get -s -o Debug::NoLocking=1 upgrade | awk '/^Inst / {n++} END {print n+0}')
+    units=$(unit_json | jq -sc 'reduce .[] as $v ({services:{},timers:{}}; . * $v)')
+    jq -nc --argjson cpu "$cpu" --argjson mem "$mem" --argjson disk "$disk" \
+        --argjson load "$load" --argjson uptime_s "$uptime" --argjson failed "$failed" \
+        --argjson apt "$apt" --argjson units "$units" \
+        '{$cpu,$mem,$disk,$load,$uptime_s,$failed,$apt} + $units'
+}
+
+case ${SSH_ORIGINAL_COMMAND-} in
+    metrics) metrics ;;
+    reboot) exec "$sudo" -n "$systemctl" reboot ;;
+    'restart '*|'reload '*)
+        verb=${SSH_ORIGINAL_COMMAND%% *}
+        unit=${SSH_ORIGINAL_COMMAND#* }
+        if ! valid_unit "$unit" || ! grep -Fxq -- "$unit" "$allow_file"; then
+            deny
+        fi
+        exec "$sudo" -n "$systemctl" "$verb" "$unit"
+        ;;
+    *) deny ;;
+esac
