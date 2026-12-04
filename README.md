@@ -1,5 +1,7 @@
 # DeckStream
 
+[English](README.en.md)
+
 DeckStream styr en Elgato Stream Deck XL från Windows, direkt över USB. De 32 knapparna kan visa Claude-sessioner och serverstatus, köra kommandon, skicka kortkommandon och svara på behörighetsfrågor. Layout och inställningar ändras i en lokal webbredigerare.
 
 Programmet är öppen källkod under [MIT-licensen](LICENSE). Det är ett fristående projekt utan koppling till Elgato eller Anthropic.

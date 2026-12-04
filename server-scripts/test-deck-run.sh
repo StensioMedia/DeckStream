@@ -25,7 +25,7 @@ snapshot_idle_after=900
 [[ $(cpu_percent) == 100.0 ]]
 rm -- "$fixture/cpu-snapshot"
 printf 'Kort CPU-topp dämpad och ihållande full belastning verifierad.\n'
-printf '%s\n' nginx techkoll.timer > "$fixture/allowed"
+printf '%s\n' nginx example.timer > "$fixture/allowed"
 sed -e "s|^readonly allow_file=.*|readonly allow_file='$fixture/allowed'|" \
     -e "s|^readonly sudo=.*|readonly sudo='$fixture/sudo'|" \
     "$script_dir/deck-run" > "$fixture/deck-run"
