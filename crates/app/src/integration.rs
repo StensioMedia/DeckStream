@@ -41,6 +41,20 @@ async fn windows_setup_requires_editor_auth_and_refuses_a_virtual_deck() {
         assert!(f.svc.audit.tail().iter().any(|line| line.contains(op)));
     }
 }
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn removing_hooks_requires_an_authenticated_editor_and_a_windows_instance() {
+    let f = Fixture::new().await;
+    assert_eq!(
+        f.request("POST", "/api/uninstall_hooks", "X-DeckStream: 1\r\n", "{}")
+            .await
+            .code,
+        403
+    );
+    let response = f.api("uninstall_hooks", json!({})).await;
+    assert_eq!(response.code, 400);
+    assert!(response.body.contains("vanliga Windows-instansen"));
+}
+
 impl Reply {
     fn json(&self) -> Value {
         serde_json::from_str(&self.body).expect("JSON-svar")

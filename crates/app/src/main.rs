@@ -15,6 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     | "--probe-session-start"
                     | "--install"
                     | "--uninstall"
+                    | "--uninstall-hooks"
             )
         });
         if interactive {

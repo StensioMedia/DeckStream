@@ -103,6 +103,8 @@ Välj **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-in
 
 När de nya hookinställningarna har sparats tar installationen bort en eventuell äldre användarmiljövariabel med namnet `DECKSTREAM_TOKEN`. Nya hookanrop hämtar alltid sin token från Credential Manager. Vid uppgradering kan redan öppna processer ha kvar en ärvd kopia tills de avslutas; en ut- och inloggning rensar alla sådana kopior. Det behövs inte vid en nyinstallation.
 
+Välj **Ta bort Claude Code-hooks** eller kör `deckstream.exe --uninstall-hooks` för att ta bort enbart DeckStreams poster ur Claude-inställningarna. Den gamla filen säkerhetskopieras före ändringen. Starta om Claude efteråt.
+
 Varje hook startar `deckstream.exe`, som hämtar Windows-kontots befintliga token från Credential Manager och skickar händelsen till den lokala DeckStream-instansen. Starta om Claude efter installationen. Installera om hookarna om exe-filen flyttas eller porten ändras. Om DeckStream är stängt lämnar hooken ett tomt svar så att terminalens normala hantering gäller.
 
 ### Välj mottagare
@@ -173,7 +175,7 @@ Aktivera autostart från Inställningar eller kör följande från den plats dä
 .\deckstream.exe --install
 ```
 
-För en egen datakatalog, lägg till `--data-dir` med dess sökväg. `--uninstall` tar bort den schemalagda uppgiften. Autostarten gäller ditt Windows-konto. En övervakare startar appen och begränsar återstarter efter fel; två deckstream-processer kan därför synas. **Avsluta DeckStream** i systemfältet avslutar normalt både app och övervakare.
+För en egen datakatalog, lägg till `--data-dir` med dess sökväg. Avsluta DeckStream före avinstallation. `--uninstall` tar bort den schemalagda uppgiften, DeckStreams hookposter, den äldre miljövariabeln samt hook-token och MCP-token i Credential Manager. Egna hemligheter för MCP-klienter sparas. Använd `--uninstall --purge-secrets` om även de ska tas bort. Autostarten gäller ditt Windows-konto. En övervakare startar appen och begränsar återstarter efter fel; två deckstream-processer kan därför synas. **Avsluta DeckStream** i systemfältet avslutar normalt både app och övervakare.
 
 **Status** visar deckanslutning, sessioner, kö, pollningsfel och de senaste åtgärdsraderna. `audit.log` anger tid, knapp, åtgärdstyp och resultat. Programloggar finns i `logs/`, panikinformation i `panic.log` och övervakarens resultat i `supervisor.log` samt `supervisor-child.log` under datakatalogen.
 
@@ -184,6 +186,7 @@ För en egen datakatalog, lägg till `--data-dir` med dess sökväg. `--uninstal
 | Redigeraren öppnas inte | Öppna från systemfältet och kontrollera att den inställda porten är ledig. |
 | En serverruta är röd | Kontrollera egna adresser, SSH-alias, värdnyckel och tjänstenamn. Läs Pollningsfel. Exempeladresser ska bytas ut. |
 | Sparning eller import nekas | Läs felet om sid-id, referenser eller bekräftelse. Använd Ångra senaste vid behov. |
+| Claude försöker starta en tidigare DeckStream-installation | Kör `--uninstall-hooks` med samma `CLAUDE_CONFIG_DIR` som vid installationen och starta om Claude. |
 | Agentsession saknas | Starta om Claude efter hookinstallation och kontrollera port, Claude-katalog och sessionsroll. |
 | Agentkommando spärras | Välj session och kontrollera att psmux är aktiverat och målpanelen är känd. |
 | Windows varnar för exe-filen | Utgåvan kan sakna kodsignatur. Kontrollera nedladdningskälla och SHA-256 mot utgåvans kontrollsummor. |

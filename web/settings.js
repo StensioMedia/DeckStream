@@ -148,7 +148,7 @@ function setupButton(id, operation, pending, success, question) {
             status.textContent = result.message || success;
         } catch (error) {
             status.classList.add('error');
-            status.textContent = 'Installationen misslyckades. ' + error.message;
+            status.textContent = (operation === 'uninstall_hooks' ? 'Borttagningen misslyckades. ' : 'Installationen misslyckades. ') + error.message;
         } finally {
             button.disabled = false;
         }
@@ -176,6 +176,9 @@ function initSettings() {
     setupButton('hooks', 'install_hooks', 'Installerar Claude Code-hooks…',
         'Claude Code-hooks är installerade. Starta Claude i en ny psmux-panel.',
         'Installera DeckStreams hooks i Claude Code? De använder deckstream.exe och hämtar autentisering från ditt Windows-konto. Befintliga inställningar säkerhetskopieras.');
+    setupButton('unhook', 'uninstall_hooks', 'Tar bort Claude Code-hooks…',
+        'DeckStreams hooks har tagits bort. Starta om Claude.',
+        'Ta bort DeckStreams egna hooks från Claude Code?');
     setupButton('autostart', 'setup_autostart', 'Registrerar autostart…',
         'DeckStream startar vid din nästa Windows-inloggning med den här datakatalogen.');
     setupButton('brain-ssh', 'setup_brain_ssh', 'Öppnar SSH-inställningen…',
