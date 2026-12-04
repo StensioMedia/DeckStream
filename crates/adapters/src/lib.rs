@@ -2,6 +2,7 @@
 
 pub mod device;
 pub mod hook_probe;
+mod process_start;
 pub mod psmux;
 pub mod render;
 pub mod servers;
