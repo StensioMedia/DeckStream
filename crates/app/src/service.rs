@@ -63,11 +63,10 @@ impl Service {
         self.epoch.elapsed().as_millis() as u64
     }
     pub fn open_editor(&self, status: bool) -> std::io::Result<()> {
-        let url = if status {
-            format!("{}#status", self.http.url())
-        } else {
-            self.http.url()
-        };
+        let mut url = self.http.url()?;
+        if status {
+            url.push_str("#status");
+        }
         deckstream_adapters::windows::shell::open(&url)
     }
     async fn hook(&self, event: &str, input: Value, source: HookSource) -> HttpReply {
