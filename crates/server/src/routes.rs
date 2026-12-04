@@ -8,7 +8,12 @@ use axum::{
     routing::{get, post},
 };
 use serde_json::{Value, json};
-use std::{collections::HashMap, future::Future, pin::Pin, sync::Arc};
+use std::{
+    collections::HashMap,
+    future::Future,
+    pin::Pin,
+    sync::{Arc, Mutex},
+};
 
 pub type HttpReply = Result<Value, String>;
 pub type ConfigReply<'a> = Pin<Box<dyn Future<Output = HttpReply> + Send + 'a>>;
@@ -38,7 +43,7 @@ struct Web {
     backend: Arc<dyn Backend>,
     port: u16,
     hook: String,
-    login: String,
+    login: Arc<Mutex<Option<String>>>,
     session: String,
 }
 pub fn make_router(
@@ -56,6 +61,24 @@ pub fn make_router_with_mcp(
     port: u16,
     hook: String,
     login: String,
+    session: String,
+    mcp_token: String,
+) -> Router {
+    make_router_with_login(
+        backend,
+        port,
+        hook,
+        Arc::new(Mutex::new(Some(login))),
+        session,
+        mcp_token,
+    )
+}
+
+pub fn make_router_with_login(
+    backend: Arc<dyn Backend>,
+    port: u16,
+    hook: String,
+    login: Arc<Mutex<Option<String>>>,
     session: String,
     mcp_token: String,
 ) -> Router {
@@ -85,7 +108,21 @@ async fn ui(
     if !local(&headers, w.port) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    if q.get("t").is_some_and(|t| same(t, &w.login)) {
+    if let Some(token) = q.get("t") {
+        let Ok(mut login) = w.login.lock() else {
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        };
+        if login
+            .as_deref()
+            .is_none_or(|expected| !same(token, expected))
+        {
+            return (
+                StatusCode::UNAUTHORIZED,
+                "Öppna redigeraren från DeckStream.",
+            )
+                .into_response();
+        }
+        *login = None;
         return (
             StatusCode::SEE_OTHER,
             [

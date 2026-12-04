@@ -2,8 +2,8 @@
 mod auth;
 pub mod mcp;
 mod routes;
-pub use routes::make_router_with_mcp;
 pub use routes::{Backend, ConfigReply, Endpoint, HookSource, HttpReply, make_router};
+pub use routes::{make_router_with_login, make_router_with_mcp};
 
 pub async fn serve(listener: tokio::net::TcpListener, router: axum::Router) -> std::io::Result<()> {
     axum::serve(listener, router).await
