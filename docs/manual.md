@@ -101,7 +101,7 @@ Under **Status → Pollningsfel** visas de felande mätningarna och deras felmed
 
 Installera hookarna via **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-instans. DeckStream säkerhetskopierar Claude-inställningarna och uppdaterar sina egna poster i `CLAUDE_CONFIG_DIR` eller användarprofilens `.claude`.
 
-Installationen tar bort äldre `DECKSTREAM_TOKEN` ur användarmiljön. Körande processer kan ha ärvt en giltig kopia. Logga ut och in för att rensa den.
+Efter sparningen tas äldre `DECKSTREAM_TOKEN` bort ur användarmiljön. Vid uppgradering kan öppna processer ha ärvt en giltig kopia. Logga då ut och in för att rensa den.
 
 Välj **Ta bort Claude Code-hooks** eller kör `deckstream.exe --uninstall-hooks` för att ta bort enbart DeckStreams poster ur Claude-inställningarna. Den gamla filen säkerhetskopieras före ändringen. Starta om Claude efteråt.
 
