@@ -4,7 +4,7 @@ Användarmanual för Windows och Elgato Stream Deck XL.
 
 ## Kom igång
 
-Packa upp hela Windows-utgåvan på en beständig plats. Avsluta Elgatos app om den använder decken och anslut XL med USB. Dubbelklicka på **Starta DeckStream.cmd** bredvid exe-filen. Programmet öppnar redigeraren och sparar normalt inställningar, ikoner och loggar i `%APPDATA%\DeckStream`.
+Den här manualen gäller DeckStream 0.3.0. Packa upp hela Windows-utgåvan på en beständig plats. Avsluta Elgatos app om den använder decken och anslut XL med USB. Dubbelklicka på **Starta DeckStream.cmd** bredvid exe-filen. Programmet öppnar redigeraren och sparar normalt inställningar, ikoner och loggar i `%APPDATA%\DeckStream`.
 
 ```powershell
 .\deckstream.exe --open
@@ -99,9 +99,9 @@ Under **Status → Pollningsfel** visas de felande mätningarna och deras felmed
 
 ## Claude Code och psmux
 
-Välj **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-instans. DeckStream säkerhetskopierar Claude-inställningarna, uppdaterar sina egna hookposter och behåller övriga inställningar. Installationen använder `CLAUDE_CONFIG_DIR` om den är satt, annars användarprofilens `.claude`.
+Installera hookarna via **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-instans. DeckStream säkerhetskopierar Claude-inställningarna och uppdaterar sina egna poster i `CLAUDE_CONFIG_DIR` eller användarprofilens `.claude`.
 
-När de nya hookinställningarna har sparats tar installationen bort en eventuell äldre användarmiljövariabel med namnet `DECKSTREAM_TOKEN`. Nya hookanrop hämtar alltid sin token från Credential Manager. Vid uppgradering kan redan öppna processer ha kvar en ärvd kopia tills de avslutas; en ut- och inloggning rensar alla sådana kopior. Det behövs inte vid en nyinstallation.
+Efter sparningen tas äldre `DECKSTREAM_TOKEN` bort ur användarmiljön. Vid uppgradering kan öppna processer ha ärvt en giltig kopia. Logga då ut och in för att rensa den.
 
 Välj **Ta bort Claude Code-hooks** eller kör `deckstream.exe --uninstall-hooks` för att ta bort enbart DeckStreams poster ur Claude-inställningarna. Efter installation eller borttagning behålls de fem senaste tidsstämplade kopiorna av `settings.json` i Claude-katalogen. Starta om Claude efteråt.
 
@@ -189,7 +189,7 @@ För en egen datakatalog, lägg till `--data-dir` med dess sökväg. Avsluta Dec
 | Claude försöker starta en tidigare DeckStream-installation | Kör `--uninstall-hooks` med samma `CLAUDE_CONFIG_DIR` som vid installationen och starta om Claude. |
 | Agentsession saknas | Starta om Claude efter hookinstallation och kontrollera port, Claude-katalog och sessionsroll. |
 | Agentkommando spärras | Välj session och kontrollera att psmux är aktiverat och målpanelen är känd. |
-| Windows varnar för exe-filen | Kontrollera att GitHub-utgåvans SHA-256 stämmer och att Egenskaper → Digitala signaturer för `deckstream.exe` visar en giltig signatur från Stensiö Media Enterprise AB med tidsstämpel. |
+| Windows varnar för exe-filen | Kontrollera att GitHub-utgåvans SHA-256 stämmer och att fliken Digitala signaturer i filegenskaperna för `deckstream.exe` visar en giltig signatur från Stensiö Media Enterprise AB med tidsstämpel. |
 
 ## Vidare läsning
 

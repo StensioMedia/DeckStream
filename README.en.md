@@ -4,6 +4,8 @@
 
 DeckStream controls an Elgato Stream Deck XL directly over USB on Windows. Its 32 keys can display Claude Code sessions and server status, run commands, send shortcuts and respond to permission requests. The local web editor lets you configure keys and layouts.
 
+This source tree builds DeckStream 0.3.0. Run `deckstream.exe --version` to check an installed copy.
+
 ## Start on Windows
 
 1. Download `DeckStream-Windows-x64.zip` from the [latest release](https://github.com/StensioMedia/DeckStream/releases/latest) and extract it to a permanent folder.
