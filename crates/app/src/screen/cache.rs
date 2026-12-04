@@ -25,8 +25,7 @@ impl RenderCache {
             return false;
         }
         self.revision = Some((layout, icons));
-        self.entries.clear();
-        self.bytes = 0;
+        self.clear();
         true
     }
 
@@ -35,6 +34,10 @@ impl RenderCache {
         view: &KeyView,
         draw: impl FnOnce(&KeyView) -> io::Result<Vec<u8>>,
     ) -> io::Result<Arc<Vec<u8>>> {
+        // Static frames already share the previous output; only blink phases recur.
+        if !view.blink_enabled || view.progress.is_some() {
+            return draw(view).map(Arc::new);
+        }
         if let Some(index) = self.entries.iter().position(|entry| entry.view == *view)
             && let Some(entry) = self.entries.remove(index)
         {
@@ -43,9 +46,8 @@ impl RenderCache {
             return Ok(png);
         }
         let png = Arc::new(draw(view)?);
-        // Progress changes every tick; retaining those frames would evict useful blink phases.
         let bytes = memory_cost(view, &png);
-        if view.progress.is_some() || bytes > MAX_BYTES {
+        if bytes > MAX_BYTES {
             return Ok(png);
         }
         while self.entries.len() >= MAX_ENTRIES || self.bytes + bytes > MAX_BYTES {
@@ -71,6 +73,9 @@ impl RenderCache {
         last: &[Arc<Vec<u8>>],
         mut draw: impl FnMut(&KeyView) -> io::Result<Vec<u8>>,
     ) -> io::Result<Vec<Arc<Vec<u8>>>> {
+        if !views.iter().any(|view| view.blink_enabled) {
+            self.clear();
+        }
         views
             .iter()
             .enumerate()
@@ -84,6 +89,11 @@ impl RenderCache {
                 }
             })
             .collect()
+    }
+
+    fn clear(&mut self) {
+        self.entries = VecDeque::new();
+        self.bytes = 0;
     }
 }
 
