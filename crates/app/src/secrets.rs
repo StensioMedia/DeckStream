@@ -49,6 +49,16 @@ impl Secrets {
         user_name(n)?;
         self.0.remove(n)
     }
+    pub fn uninstall(&self, purge_user_secrets: bool) -> io::Result<()> {
+        self.0.remove(RESERVED)?;
+        self.0.remove(MCP_TOKEN)?;
+        if purge_user_secrets {
+            for name in self.names()? {
+                self.remove(&name)?;
+            }
+        }
+        Ok(())
+    }
     pub fn names(&self) -> io::Result<Vec<String>> {
         let mut out = self.0.names()?;
         out.retain(|k| !reserved(k));
@@ -80,6 +90,20 @@ pub fn token() -> io::Result<String> {
 mod tests {
     use super::Secrets;
 
+    #[test]
+    fn uninstall_preserves_user_secrets_until_purge_is_requested() {
+        let store = Secrets::new(true);
+        store.hook_token().unwrap();
+        store.mcp_token().unwrap();
+        store.user_set("demo", "syntetiskt").unwrap();
+        store.uninstall(false).unwrap();
+        assert!(store.existing_hook_token().unwrap().is_none());
+        assert!(store.existing_mcp_token().unwrap().is_none());
+        assert_eq!(store.names().unwrap(), ["demo"]);
+        store.uninstall(true).unwrap();
+        assert!(store.names().unwrap().is_empty());
+        store.uninstall(true).unwrap();
+    }
     #[test]
     fn virtual_secret_names_hide_hook_and_values_expire_on_restart() {
         let first = Secrets::new(true);

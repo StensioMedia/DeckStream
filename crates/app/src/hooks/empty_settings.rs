@@ -1,0 +1,66 @@
+//! En tom hooks-karta eller uttryckligen tom händelselista går inte att skilja från en som
+//! installationen skapade efter att kommandona lagts till. Spara bara den informationen.
+use super::{EVENTS, atomic_write};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{collections::BTreeSet, fs, io, path::Path};
+
+pub(super) const FILE: &str = "settings.deckstream-empty-hooks.json";
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct EmptySettings {
+    empty_hooks: bool,
+    events: BTreeSet<String>,
+}
+
+impl EmptySettings {
+    pub fn from(settings: &Value) -> Self {
+        let hooks = settings["hooks"].as_object();
+        Self {
+            empty_hooks: hooks.is_some_and(|h| h.is_empty()),
+            events: EVENTS
+                .into_iter()
+                .filter(|e| {
+                    settings["hooks"][e]
+                        .as_array()
+                        .is_some_and(|arr| arr.is_empty())
+                })
+                .map(str::to_owned)
+                .collect(),
+        }
+    }
+
+    pub fn load(dir: &Path) -> io::Result<Option<Self>> {
+        match fs::read(dir.join(FILE)) {
+            Ok(bytes) => Ok(Some(serde_json::from_slice(&bytes)?)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    pub fn remember(mut self, dir: &Path) -> io::Result<()> {
+        if !self.empty_hooks && self.events.is_empty() {
+            return Ok(());
+        }
+        if let Some(previous) = Self::load(dir)? {
+            self.empty_hooks |= previous.empty_hooks;
+            self.events.extend(previous.events);
+        }
+        atomic_write(&dir.join(FILE), &serde_json::to_vec(&self)?)
+    }
+
+    pub fn restore(&self, settings: &mut Value) {
+        let Some(root) = settings.as_object_mut() else {
+            return;
+        };
+        let hooks = root.entry("hooks").or_insert_with(|| json!({}));
+        if let Some(map) = hooks.as_object_mut() {
+            for event in &self.events {
+                if EVENTS.contains(&event.as_str()) {
+                    map.entry(event.clone()).or_insert_with(|| json!([]));
+                }
+            }
+        }
+    }
+}

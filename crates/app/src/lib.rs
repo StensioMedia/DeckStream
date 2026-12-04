@@ -175,7 +175,7 @@ fn cli(args: &[String]) -> Result<bool, Error> {
     match args {
         [c] if c == "--help" => {
             println!(
-                "DeckStream  --virtual  --open  --data-dir KATALOG  --install  --uninstall  --mcp"
+                "DeckStream  --virtual  --open  --data-dir KATALOG  --install  --uninstall [--purge-secrets]  --uninstall-hooks  --mcp"
             )
         }
         [c] if c == "--mcp" => mcp::bridge(data_dir(args)?)?,
@@ -184,7 +184,10 @@ fn cli(args: &[String]) -> Result<bool, Error> {
         [c, d, p] if c == "--install" && d == "--data-dir" => {
             desktop::install_with_data_dir(&env::current_exe()?, Some(std::path::Path::new(p)))?
         }
-        [c] if c == "--uninstall" => desktop::uninstall()?,
+        [c] if c == "--uninstall-hooks" => hooks::uninstall(&hooks::config_dir()?)?,
+        [c] if c == "--uninstall" => uninstall(false)?,
+        [c, p] if c == "--uninstall" && p == "--purge-secrets" => uninstall(true)?,
+
         [c] if c == "--supervise" => std::process::exit(supervisor::run(data_dir(args)?)?),
         [c, d, _] if c == "--supervise" && d == "--data-dir" => {
             validate_run_args(&args[1..])?;
@@ -197,6 +200,13 @@ fn cli(args: &[String]) -> Result<bool, Error> {
     }
     Ok(true)
 }
+fn uninstall(purge_user_secrets: bool) -> io::Result<()> {
+    desktop::uninstall()?;
+    hooks::uninstall(&hooks::config_dir()?)?;
+    deckstream_adapters::windows::user_env::remove_hook_token()?;
+    secrets::Secrets::new(false).uninstall(purge_user_secrets)
+}
+
 fn forward(port: &str, pane_env: &str) -> Result<(), Error> {
     deckstream_adapters::hook_probe::send_session_start(
         port.parse()?,

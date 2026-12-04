@@ -5,7 +5,7 @@ use crate::{
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use deckstream_server::HttpReply;
 use serde_json::{Value, json};
-use std::{io, path::PathBuf};
+use std::io;
 mod setup;
 
 fn field<'a>(input: &'a Value, k: &str) -> Result<&'a str, String> {
@@ -45,7 +45,7 @@ impl Service {
             }
             "icon" => self.upload_icon(input).await,
             "secrets" | "secret_set" | "secret_delete" => self.secret_api(op, input).await,
-            "install_hooks" => self.install_hooks(input).await,
+            "install_hooks" | "uninstall_hooks" => self.manage_hooks(op, input).await,
             "setup_autostart" | "setup_brain_ssh" => self.setup_windows(op).await,
             _ => Err("Okänt API-anrop".into()),
         }
@@ -142,29 +142,28 @@ impl Service {
         }
         Ok(result)
     }
-    async fn install_hooks(&self, input: Value) -> HttpReply {
+    async fn manage_hooks(&self, op: &str, input: Value) -> HttpReply {
         if self.virtual_mode {
-            return Err("Hookinstallation kräver den vanliga Windows-instansen".into());
+            return Err("Hantering av hooks kräver den vanliga Windows-instansen".into());
         }
         let _guard = self.disk.lock().await;
+        let install = op == "install_hooks";
         let pane = self.live.lock().await.settings.config.pane_env.clone();
         let port = self.http.port();
         let store = self.secrets.clone();
         let bridge = input["session_start_bridge"].as_bool().unwrap_or(false);
         tokio::task::spawn_blocking(move || -> io::Result<()> {
-            let dir = std::env::var_os("CLAUDE_CONFIG_DIR")
-                .map(PathBuf::from)
-                .or_else(|| {
-                    std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join(".claude"))
-                })
-                .ok_or_else(|| io::Error::other("Användarprofil saknas"))?;
+            let dir = crate::hooks::config_dir()?;
+            if !install {
+                return crate::hooks::uninstall(&dir);
+            }
             store.hook_token()?;
             crate::hooks::install(&dir, port, &std::env::current_exe()?, &pane, bridge)
         })
         .await
         .map_err(|e| e.to_string())?
         .map_err(|e| e.to_string())?;
-        self.audit.record(None, "installera hooks", "ok");
+        self.audit.record(None, op, "ok");
         Ok(json!({}))
     }
 }

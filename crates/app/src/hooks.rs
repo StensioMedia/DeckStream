@@ -2,11 +2,12 @@ use crate::files::atomic_write;
 use serde_json::{Value, json};
 use std::{
     fs, io,
-    path::Path,
+    path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
 
 use deckstream_adapters::hook_probe::EVENTS;
+mod empty_settings;
 
 fn ours(hook: &Value) -> bool {
     if hook["type"] == "http"
@@ -43,6 +44,44 @@ fn valid_arguments(port: &str, env: &str) -> bool {
         && !env.is_empty()
         && env.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
+fn remove_ours(settings: &mut Value) -> Result<bool, String> {
+    let root = settings
+        .as_object_mut()
+        .ok_or("Claude-inställningen behöver vara ett objekt")?;
+    let Some(value) = root.get_mut("hooks") else {
+        return Ok(false);
+    };
+    let hooks = value.as_object_mut().ok_or("hooks är inte ett objekt")?;
+    let mut changed = false;
+    hooks.retain(|_, groups| {
+        let Some(groups) = groups.as_array_mut() else {
+            return true;
+        };
+        let initially_empty = groups.is_empty();
+        groups.retain_mut(|group| {
+            let Some(entries) = group.get_mut("hooks").and_then(Value::as_array_mut) else {
+                return true;
+            };
+            let before = entries.len();
+            entries.retain(|hook| !ours(hook));
+            changed |= entries.len() != before;
+            before == 0 || !entries.is_empty()
+        });
+        initially_empty || !groups.is_empty()
+    });
+    if changed && hooks.is_empty() {
+        root.remove("hooks");
+    }
+    Ok(changed)
+}
+
+pub fn config_dir() -> io::Result<PathBuf> {
+    std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join(".claude")))
+        .ok_or_else(|| io::Error::other("Användarprofil saknas"))
+}
+
 pub fn merge(
     settings: &mut Value,
     port: u16,
@@ -50,6 +89,7 @@ pub fn merge(
     pane_env: &str,
     _bridge: bool,
 ) -> Result<(), String> {
+    remove_ours(settings)?;
     let root = settings
         .as_object_mut()
         .ok_or("Claude-inställningen behöver vara ett objekt")?;
@@ -58,16 +98,6 @@ pub fn merge(
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or("hooks är inte ett objekt")?;
-    for groups in hooks.values_mut().filter_map(Value::as_array_mut) {
-        groups.retain_mut(|group| {
-            if let Some(entries) = group.get_mut("hooks").and_then(Value::as_array_mut) {
-                let count = entries.len();
-                entries.retain(|h| !ours(h));
-                return count == 0 || !entries.is_empty();
-            }
-            true
-        });
-    }
     for event in EVENTS {
         let arr = hooks
             .entry(event)
@@ -90,7 +120,49 @@ pub fn merge(
     Ok(())
 }
 pub fn install(dir: &Path, port: u16, exe: &Path, pane_env: &str, bridge: bool) -> io::Result<()> {
+    install_settings(dir, port, exe, pane_env, bridge)?;
+    deckstream_adapters::windows::user_env::remove_hook_token()
+}
+
+fn install_settings(
+    dir: &Path,
+    port: u16,
+    exe: &Path,
+    pane_env: &str,
+    bridge: bool,
+) -> io::Result<()> {
     fs::create_dir_all(dir)?;
+    let _guard =
+        deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))?;
+    edit(dir, |settings| {
+        let empty = empty_settings::EmptySettings::from(settings);
+        merge(settings, port, exe, pane_env, bridge).map_err(io::Error::other)?;
+        empty.remember(dir)?;
+        Ok(true)
+    })
+}
+
+pub fn uninstall(dir: &Path) -> io::Result<()> {
+    if !dir.try_exists()? {
+        return Ok(());
+    }
+    let _guard =
+        deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))?;
+    let empty = empty_settings::EmptySettings::load(dir)?;
+    edit(dir, |settings| {
+        let removed = remove_ours(settings).map_err(io::Error::other)?;
+        if removed && let Some(empty) = &empty {
+            empty.restore(settings);
+        }
+        Ok(removed)
+    })?;
+    if empty.is_some() {
+        fs::remove_file(dir.join(empty_settings::FILE))?;
+    }
+    Ok(())
+}
+
+fn edit(dir: &Path, update: impl FnOnce(&mut Value) -> io::Result<bool>) -> io::Result<()> {
     let path = dir.join("settings.json");
     let old = match fs::read(&path) {
         Ok(data) => Some(data),
@@ -101,14 +173,114 @@ pub fn install(dir: &Path, port: u16, exe: &Path, pane_env: &str, bridge: bool) 
         Some(s) => serde_json::from_slice(s)?,
         None => json!({}),
     };
-    merge(&mut settings, port, exe, pane_env, bridge).map_err(io::Error::other)?;
+    if !update(&mut settings)? {
+        return Ok(());
+    }
     if let Some(bytes) = old {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(io::Error::other)?
             .as_nanos();
-        fs::write(dir.join(format!("settings.deckstream-{stamp}.bak")), bytes)?;
+        let mut backup =
+            fs::File::create_new(dir.join(format!("settings.deckstream-{stamp}.bak")))?;
+        use std::io::Write;
+        backup.write_all(&bytes)?;
+        backup.sync_all()?;
     }
-    deckstream_adapters::windows::user_env::remove_hook_token()?;
     atomic_write(&path, &serde_json::to_vec_pretty(&settings)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn test_dir() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../target/test-runs")
+            .join(crate::secrets::token().unwrap())
+    }
+
+    #[test]
+    fn uninstall_round_trip_preserves_foreign_hooks_and_backs_up_before_writing() {
+        let dir = test_dir();
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        let original = json!({"theme":"dark","hooks":{"SessionStart":[{"matcher":"mine",
+            "hooks":[{"type":"command","command":"echo mine"}]}],"Stop":[],"Custom":[],"Other":[{"hooks":[]}]}});
+        fs::write(&path, serde_json::to_vec(&original).unwrap()).unwrap();
+        install_settings(
+            &dir,
+            5800,
+            Path::new("C:/test/deckstream.exe"),
+            "PANE",
+            false,
+        )
+        .unwrap();
+        let installed = fs::read(&path).unwrap();
+        uninstall(&dir).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&fs::read(&path).unwrap()).unwrap(),
+            original
+        );
+        let backups = || {
+            fs::read_dir(&dir)
+                .unwrap()
+                .flatten()
+                .map(|e| e.path())
+                .filter(|p| p.extension().is_some_and(|e| e == "bak"))
+                .collect::<Vec<_>>()
+        };
+        assert!(backups().iter().any(|p| fs::read(p).unwrap() == installed));
+        uninstall(&dir).unwrap();
+        assert_eq!(backups().len(), 2);
+        assert!(!dir.join(empty_settings::FILE).exists());
+        fs::write(&path, br#"{"hooks":{}}"#).unwrap();
+        for port in [5800, 5801] {
+            install_settings(
+                &dir,
+                port,
+                Path::new("C:/test/deckstream.exe"),
+                "PANE",
+                false,
+            )
+            .unwrap();
+        }
+        uninstall(&dir).unwrap();
+        assert_eq!(
+            serde_json::from_slice::<Value>(&fs::read(path).unwrap()).unwrap(),
+            json!({"hooks":{}})
+        );
+    }
+
+    #[test]
+    fn uninstall_handles_missing_invalid_and_mixed_settings() {
+        let dir = test_dir();
+        uninstall(&dir).unwrap();
+        assert!(!dir.exists());
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        fs::write(&path, b"invalid").unwrap();
+        assert!(uninstall(&dir).is_err());
+        assert_eq!(fs::read(&path).unwrap(), b"invalid");
+
+        let ours = json!({"type":"command","command":"\"C:/old/deckstream.exe\" --session-start 5800 PANE"});
+        let foreign = json!({"type":"command","command":"echo untouched"});
+        let mut settings =
+            json!({"hooks":{"SessionStart":[{"matcher":"*","hooks":[ours, foreign]}]}});
+        assert!(remove_ours(&mut settings).unwrap());
+        assert_eq!(
+            settings,
+            json!({"hooks":{"SessionStart":[{"matcher":"*","hooks":[foreign]}]}})
+        );
+        let mut empty = json!({});
+        merge(
+            &mut empty,
+            5800,
+            Path::new("C:/test/deckstream.exe"),
+            "PANE",
+            false,
+        )
+        .unwrap();
+        assert!(remove_ours(&mut empty).unwrap());
+        assert_eq!(empty, json!({}));
+    }
 }
