@@ -1,10 +1,10 @@
 # DeckStream
 
-Användarmanual för DeckStream 0.3.0 på Windows med Elgato Stream Deck XL.
+Användarmanual för Windows och Elgato Stream Deck XL.
 
 ## Kom igång
 
-Packa upp hela Windows-utgåvan på en beständig plats. Avsluta Elgatos app om den använder decken och anslut XL med USB. Dubbelklicka på **Starta DeckStream.cmd** bredvid exe-filen. Programmet öppnar redigeraren och sparar normalt inställningar, ikoner och loggar i `%APPDATA%\DeckStream`.
+Den här manualen gäller DeckStream 0.3.0. Packa upp hela Windows-utgåvan på en beständig plats. Avsluta Elgatos app om den använder decken och anslut XL med USB. Dubbelklicka på **Starta DeckStream.cmd** bredvid exe-filen. Programmet öppnar redigeraren och sparar normalt inställningar, ikoner och loggar i `%APPDATA%\DeckStream`.
 
 ```powershell
 .\deckstream.exe --open
