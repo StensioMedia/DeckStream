@@ -103,7 +103,7 @@ Välj **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-in
 
 Installationen tar bort en eventuell äldre användarmiljövariabel med namnet `DECKSTREAM_TOKEN`. Nya hookanrop hämtar alltid sin token från Credential Manager. Processer som redan hade ärvt miljövariabeln kan ha kvar en giltig kopia tills de avslutas. Logga ut och in efter uppgraderingen för att starta om hela användarsessionen.
 
-Välj **Ta bort Claude Code-hooks** eller kör `deckstream.exe --uninstall-hooks` för att ta bort enbart DeckStreams poster ur Claude-inställningarna. Den gamla filen säkerhetskopieras före ändringen. Starta om Claude efteråt.
+Välj **Ta bort Claude Code-hooks** eller kör `deckstream.exe --uninstall-hooks` för att ta bort enbart DeckStreams poster ur Claude-inställningarna. Efter installation eller borttagning behålls de fem senaste tidsstämplade kopiorna av `settings.json` i Claude-katalogen. Starta om Claude efteråt.
 
 Varje hook startar `deckstream.exe`, som hämtar Windows-kontots befintliga token från Credential Manager och skickar händelsen till den lokala DeckStream-instansen. Starta om Claude efter installationen. Installera om hookarna om exe-filen flyttas eller porten ändras. Om DeckStream är stängt lämnar hooken ett tomt svar så att terminalens normala hantering gäller.
 

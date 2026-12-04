@@ -7,6 +7,7 @@ use std::{
 };
 
 use deckstream_adapters::hook_probe::EVENTS;
+mod backups;
 mod empty_settings;
 
 fn ours(hook: &Value) -> bool {
@@ -153,7 +154,8 @@ fn install_settings(
             ("Återställ hookmetadata", restored),
         ]);
     }
-    result
+    result?;
+    backups::prune(dir)
 }
 
 pub fn uninstall(dir: &Path) -> io::Result<()> {
@@ -173,7 +175,7 @@ pub fn uninstall(dir: &Path) -> io::Result<()> {
     if empty.is_some() {
         fs::remove_file(dir.join(empty_settings::FILE))?;
     }
-    Ok(())
+    backups::prune(dir)
 }
 
 fn edit(dir: &Path, update: impl FnOnce(&mut Value) -> io::Result<bool>) -> io::Result<()> {
