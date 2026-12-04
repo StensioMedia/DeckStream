@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$Directory,
-    [Parameter(Mandatory)][string]$Version
+    [Parameter(Mandatory)][string]$Version,
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedManifestHash
 )
 $ErrorActionPreference = 'Stop'
 $Directory = (Resolve-Path -LiteralPath $Directory).Path
@@ -9,10 +10,14 @@ $expected = @($packages) + 'SHA256SUMS.txt'
 $files = @(Get-ChildItem -LiteralPath $Directory -Force)
 if ($files.Count -ne 3 -or ($files | Where-Object PSIsContainer) -or
     (Compare-Object $expected $files.Name -CaseSensitive)) { throw 'Oväntade releasefiler.' }
+$manifest = Join-Path $Directory 'SHA256SUMS.txt'
+if ($PSBoundParameters.ContainsKey('ExpectedManifestHash') -and (Get-FileHash -LiteralPath $manifest).Hash -ine $ExpectedManifestHash) {
+    throw 'Det överförda kontrollsummemanifestet skiljer sig från det verifierade utkastet.'
+}
 $sums = foreach ($name in $packages) {
     (Get-FileHash -LiteralPath (Join-Path $Directory $name) -Algorithm SHA256).Hash.ToLowerInvariant() + '  ' + $name
 }
-if (Compare-Object $sums (Get-Content -LiteralPath (Join-Path $Directory 'SHA256SUMS.txt')) -CaseSensitive) {
+if (Compare-Object $sums (Get-Content -LiteralPath $manifest) -CaseSensitive) {
     throw 'Kontrollsummorna för releasefilerna stämmer inte.'
 }
 

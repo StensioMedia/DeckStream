@@ -28,3 +28,6 @@ Test-Rejection $verify 'Ogiltig signatur'
 # Den installerade PowerShell-värden kommer från en annan utgivare.
 Test-Rejection { & "$PSScriptRoot/check-signature.ps1" -File (Get-Process -Id $PID).Path } 'Ogiltig signatur'
 Write-Host 'Fel kontrollsumma, osignerad binär och främmande utgivare avvisades.'
+
+& (Get-Process -Id $PID).Path -NoProfile -File "$PSScriptRoot/test-release-draft.ps1" -Directory $files.FullName
+if ($LASTEXITCODE) { throw 'Det isolerade utkastprovet misslyckades.' }
