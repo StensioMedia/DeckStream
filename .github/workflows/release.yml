@@ -36,7 +36,10 @@ jobs:
         id: upload
         with:
           name: signed-draft-${{ github.run_attempt }}
-          path: ${{ steps.candidate.outputs.directory }}/*
+          path: |
+            ${{ steps.candidate.outputs.directory }}/DeckStream-Windows-x64.zip
+            ${{ steps.candidate.outputs.directory }}/DeckStream-Source.zip
+            ${{ steps.candidate.outputs.directory }}/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 1
   verify:

@@ -15,7 +15,7 @@ $fixtureAssets = @(Get-ChildItem -LiteralPath $fixtureDir -File | ForEach-Object
         digest = 'sha256:' + (Get-FileHash -LiteralPath $_.FullName).Hash.ToLowerInvariant() }
 })
 $fixtureDraft = [PSCustomObject]@{ isDraft = $true; tagName = "v$testVersion"; databaseId = 12; assets = $fixtureAssets }
-$observed = @{ published = 0 }
+$observed = @{ published = 0; extra = $false }
 function gh {
     $request = $args -join ' '
     switch -Wildcard ($request) {
@@ -24,6 +24,7 @@ function gh {
         }
         'release view *' { return ($fixtureDraft | ConvertTo-Json -Depth 4) }
         'release download *' {
+            if ($observed.extra) { Set-Content -LiteralPath (Join-Path $args[-1] unexpected.txt) -Value test }
             foreach ($item in $fixtureAssets) {
                 Copy-Item -LiteralPath (Join-Path $fixtureDir $item.name) -Destination $args[-1]
             }
@@ -52,6 +53,10 @@ $verify = { & "$PSScriptRoot/check-release.ps1" -Directory $sent.directory -Vers
 Assert-Rejection $verify 'Ogiltig signatur'
 Add-Content -LiteralPath (Join-Path $sent.directory 'SHA256SUMS.txt') -Value 'ändrad under överföringen'
 Assert-Rejection $verify 'Det överförda kontrollsummemanifestet'
+
+$observed.extra = $true
+Assert-Rejection { & "$PSScriptRoot/release-draft.ps1" -Mode Fetch } 'Oväntade filer hämtades'
+$observed.extra = $false
 
 $publish = { & "$PSScriptRoot/release-draft.ps1" -Mode Publish -VerifiedId $sent.id -VerifiedAssets $sent.assets }
 $fixtureDraft.databaseId = 13
