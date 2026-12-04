@@ -83,7 +83,12 @@ mod tests {
     #[test]
     fn virtual_secret_names_hide_hook_and_values_expire_on_restart() {
         let first = Secrets::new(true);
+        assert!(first.existing_hook_token().unwrap().is_none());
         let hook = first.hook_token().unwrap();
+        assert_eq!(
+            first.existing_hook_token().unwrap().as_deref(),
+            Some(hook.as_str())
+        );
         first.user_set("demo", "provvärde").unwrap();
         assert_eq!(first.names().unwrap(), ["demo"]);
         assert_eq!(

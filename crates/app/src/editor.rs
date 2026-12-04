@@ -158,14 +158,8 @@ impl Service {
                     std::env::var_os("USERPROFILE").map(|p| PathBuf::from(p).join(".claude"))
                 })
                 .ok_or_else(|| io::Error::other("Användarprofil saknas"))?;
-            crate::hooks::install(
-                &dir,
-                port,
-                &std::env::current_exe()?,
-                &pane,
-                &store.hook_token()?,
-                bridge,
-            )
+            store.hook_token()?;
+            crate::hooks::install(&dir, port, &std::env::current_exe()?, &pane, bridge)
         })
         .await
         .map_err(|e| e.to_string())?

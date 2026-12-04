@@ -20,6 +20,34 @@ fn permission() -> Value {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn credential_backed_command_hooks_reach_the_running_server() {
+    let f = Fixture::new().await;
+    let port = f.svc.http.port();
+    let credentials = f.svc.secrets.clone();
+    tokio::task::spawn_blocking(move || {
+        let start = br#"{"session_id":"hook-cli"}"#;
+        let absent = crate::secrets::Secrets::new(true);
+        assert_eq!(
+            crate::claude_hook::send(&absent, port, "%1", "SessionStart", b"invalid".as_slice())
+                .unwrap(),
+            json!({})
+        );
+        for event in ["SessionStart", "UserPromptSubmit"] {
+            assert_eq!(
+                crate::claude_hook::send(&credentials, port, "%1", event, start.as_slice())
+                    .unwrap(),
+                json!({})
+            );
+        }
+    })
+    .await
+    .unwrap();
+    let live = f.svc.live.lock().await;
+    assert_eq!(live.agents.sessions().len(), 1);
+    assert_eq!(live.agents.sessions()[0].id, "hook-cli");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn team_requests_reach_the_deck_without_occupying_a_session_slot() {
     let f = Fixture::new().await;
     let worker_headers = format!(

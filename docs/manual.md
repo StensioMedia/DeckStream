@@ -101,6 +101,8 @@ Under **Status → Pollningsfel** visas de felande mätningarna och deras felmed
 
 Välj **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-instans. DeckStream säkerhetskopierar Claude-inställningarna, uppdaterar sina egna hookposter och behåller övriga inställningar. Installationen använder `CLAUDE_CONFIG_DIR` om den är satt, annars användarprofilens `.claude`.
 
+Installationen tar bort en eventuell äldre användarmiljövariabel med namnet `DECKSTREAM_TOKEN`. Även tidigare startade terminaler hämtar nu sin hook-token enbart från Credential Manager.
+
 Varje hook startar `deckstream.exe`, som hämtar Windows-kontots befintliga token från Credential Manager och skickar händelsen till den lokala DeckStream-instansen. Starta om Claude efter installationen. Installera om hookarna om exe-filen flyttas eller porten ändras. Om DeckStream är stängt lämnar hooken ett tomt svar så att terminalens normala hantering gäller.
 
 ### Välj mottagare
