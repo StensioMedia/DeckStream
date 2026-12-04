@@ -46,8 +46,12 @@ if ($Mode -eq 'Publish') {
     return
 }
 $directory = New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "deckstream-$([guid]::NewGuid())")
-gh release download $tag --repo $repo --dir $directory.FullName
+$filters = foreach ($name in $packageNames) { '--pattern'; $name }
+gh release download $tag --repo $repo @filters --dir $directory.FullName
 if ($LASTEXITCODE) { throw 'Kunde inte hämta releasefilerna.' }
+$downloaded = @(Get-ChildItem -LiteralPath $directory.FullName -Force)
+if ($downloaded.Count -ne $packageNames.Count -or ($downloaded | Where-Object PSIsContainer) -or
+    (Compare-Object $packageNames $downloaded.Name -CaseSensitive)) { throw 'Oväntade filer hämtades från utkastet.' }
 foreach ($asset in $candidate.assets) {
     $actual = (Get-FileHash -LiteralPath (Join-Path $directory.FullName $asset.name)).Hash.ToLowerInvariant()
     if ("sha256:$actual" -cne $asset.digest) { throw "Filen $($asset.name) ändrades under hämtningen." }
