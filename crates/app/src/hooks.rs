@@ -120,8 +120,26 @@ pub fn merge(
     Ok(())
 }
 pub fn install(dir: &Path, port: u16, exe: &Path, pane_env: &str, bridge: bool) -> io::Result<()> {
+    install_with_cleanup(
+        dir,
+        port,
+        exe,
+        pane_env,
+        bridge,
+        deckstream_adapters::windows::user_env::remove_hook_token,
+    )
+}
+
+fn install_with_cleanup(
+    dir: &Path,
+    port: u16,
+    exe: &Path,
+    pane_env: &str,
+    bridge: bool,
+    cleanup: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
     install_settings(dir, port, exe, pane_env, bridge)?;
-    deckstream_adapters::windows::user_env::remove_hook_token()
+    cleanup()
 }
 
 fn install_settings(
@@ -218,7 +236,10 @@ fn edit(
 }
 
 #[cfg(test)]
-mod tests {
+mod tests;
+
+#[cfg(test)]
+mod uninstall_tests {
     use super::*;
     fn test_dir() -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
