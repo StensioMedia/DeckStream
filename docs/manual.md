@@ -189,7 +189,7 @@ För en egen datakatalog, lägg till `--data-dir` med dess sökväg. Avsluta Dec
 | Claude försöker starta en tidigare DeckStream-installation | Kör `--uninstall-hooks` med samma `CLAUDE_CONFIG_DIR` som vid installationen och starta om Claude. |
 | Agentsession saknas | Starta om Claude efter hookinstallation och kontrollera port, Claude-katalog och sessionsroll. |
 | Agentkommando spärras | Välj session och kontrollera att psmux är aktiverat och målpanelen är känd. |
-| Windows varnar för exe-filen | Utgåvan kan sakna kodsignatur. Kontrollera nedladdningskälla och SHA-256 mot utgåvans kontrollsummor. |
+| Windows varnar för exe-filen | Kontrollera att GitHub-utgåvans SHA-256 stämmer och att Egenskaper → Digitala signaturer för `deckstream.exe` visar en giltig signatur från Stensiö Media Enterprise AB med tidsstämpel. |
 
 ## Vidare läsning
 

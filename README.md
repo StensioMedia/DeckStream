@@ -12,7 +12,7 @@ Programmet är öppen källkod under [MIT-licensen](LICENSE). Det är ett frist�
 2. Avsluta Elgatos app om den använder decken och anslut din Stream Deck XL.
 3. Dubbelklicka på **Starta DeckStream.cmd**. Appen och webbredigeraren öppnas.
 
-Inställningar, ikoner och loggar sparas normalt i `%APPDATA%\DeckStream`. Om det redan finns en syskonmapp `DeckStream-data` bredvid programmets mapp, med en `config.json`, använder startfilen den befintliga datakatalogen. Redigeraren lyssnar bara på den egna datorn, normalt port 47600. Öppna den igen via DeckStreams ikon vid klockan. Windows kan visa en varning för en osignerad exe-fil.
+Inställningar, ikoner och loggar sparas normalt i `%APPDATA%\DeckStream`. Om det redan finns en syskonmapp `DeckStream-data` bredvid programmets mapp, med en `config.json`, använder startfilen den befintliga datakatalogen. Redigeraren lyssnar bara på den egna datorn, normalt port 47600. Öppna den igen via DeckStreams ikon vid klockan.
 
 ```powershell
 .\deckstream.exe --open
