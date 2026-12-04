@@ -34,7 +34,16 @@ pub(super) fn success(reader: &mut impl BufRead) -> io::Result<()> {
         .next()
         .filter(|v| v.len() == 3)
         .and_then(|v| v.parse::<u16>().ok());
-    if matches!(version, Some("HTTP/1.0" | "HTTP/1.1")) && matches!(code, Some(200..=299)) {
+    if !matches!(version, Some("HTTP/1.0" | "HTTP/1.1")) {
+        return Err(invalid());
+    }
+    if code == Some(401) {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Hook-token avvisades",
+        ));
+    }
+    if matches!(code, Some(200..=299)) {
         Ok(())
     } else {
         Err(io::Error::other("Hookmottagaren bekräftade inte eventet"))

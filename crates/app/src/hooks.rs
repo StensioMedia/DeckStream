@@ -89,13 +89,24 @@ pub fn merge(
     }
     Ok(())
 }
-pub fn install(
+pub fn install(dir: &Path, port: u16, exe: &Path, pane_env: &str, bridge: bool) -> io::Result<()> {
+    install_with_cleanup(
+        dir,
+        port,
+        exe,
+        pane_env,
+        bridge,
+        deckstream_adapters::windows::user_env::remove_hook_token,
+    )
+}
+
+fn install_with_cleanup(
     dir: &Path,
     port: u16,
     exe: &Path,
     pane_env: &str,
-    token: &str,
     bridge: bool,
+    cleanup: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<()> {
     fs::create_dir_all(dir)?;
     let path = dir.join("settings.json");
@@ -116,6 +127,9 @@ pub fn install(
             .as_nanos();
         fs::write(dir.join(format!("settings.deckstream-{stamp}.bak")), bytes)?;
     }
-    deckstream_adapters::windows::user_env::set_hook_token(token)?;
-    atomic_write(&path, &serde_json::to_vec_pretty(&settings)?)
+    atomic_write(&path, &serde_json::to_vec_pretty(&settings)?)?;
+    cleanup()
 }
+
+#[cfg(test)]
+mod tests;

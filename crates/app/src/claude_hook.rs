@@ -5,32 +5,15 @@ use std::{
     io::{self, Read},
 };
 
-/// Read the current user's existing credential on each invocation.
-/// A long-running terminal may have inherited an older environment.
-fn hook_token() -> io::Result<Option<String>> {
-    let saved = Secrets::new(false).existing_hook_token();
-    resolve_token(saved, env::var("DECKSTREAM_TOKEN").ok())
-}
-
-fn resolve_token(
-    saved: io::Result<Option<String>>,
-    inherited: Option<String>,
-) -> io::Result<Option<String>> {
-    match saved {
-        Ok(Some(token)) if !token.is_empty() => Ok(Some(token)),
-        result => match inherited.filter(|v| !v.is_empty()) {
-            Some(token) => Ok(Some(token)),
-            None => result,
-        },
-    }
-}
-
 pub fn forward(port: &str, pane_env: &str, event: &str) -> Result<(), Box<dyn std::error::Error>> {
     let port = port.parse::<u16>()?;
-    let result = hook_token().and_then(|token| match token {
-        Some(token) => send(port, &token, &env::var(pane_env).unwrap_or_default(), event),
-        None => Ok(json!({})),
-    });
+    let result = send(
+        &Secrets::new(false),
+        port,
+        &env::var(pane_env).unwrap_or_default(),
+        event,
+        io::stdin().lock(),
+    );
     let output = result.unwrap_or_else(|error| {
         if !matches!(
             error.kind(),
@@ -46,11 +29,20 @@ pub fn forward(port: &str, pane_env: &str, event: &str) -> Result<(), Box<dyn st
     Ok(())
 }
 
-fn send(port: u16, token: &str, pane: &str, event: &str) -> io::Result<Value> {
+pub(super) fn send(
+    store: &Secrets,
+    port: u16,
+    pane: &str,
+    event: &str,
+    input: impl Read,
+) -> io::Result<Value> {
     use deckstream_adapters::hook_probe::send_event_with_role;
     const LIMIT: u64 = 1024 * 1024;
+    let Some(token) = store.existing_hook_token()? else {
+        return Ok(json!({}));
+    };
     let mut bytes = Vec::new();
-    io::stdin().lock().take(LIMIT + 1).read_to_end(&mut bytes)?;
+    input.take(LIMIT + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > LIMIT {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -61,7 +53,7 @@ fn send(port: u16, token: &str, pane: &str, event: &str) -> io::Result<Value> {
     let role = input["session_id"]
         .as_str()
         .and_then(deckstream_adapters::windows::claude_team::teammate);
-    let reply = send_event_with_role(port, token, pane, event, bytes.as_slice(), role)?;
+    let reply = send_event_with_role(port, &token, pane, event, bytes.as_slice(), role)?;
     if event == "PermissionRequest" {
         Ok(permission_reply(&input, reply))
     } else {
@@ -166,29 +158,5 @@ mod tests {
         suggestion["destination"] = json!("userSettings");
         let other = reply(json!({"behavior":"allow","updatedPermissions":[suggestion]}));
         assert_eq!(permission_reply(&input, other), json!({}));
-    }
-
-    #[test]
-    fn existing_credential_survives_missing_and_stale_process_environment() {
-        assert_eq!(
-            resolve_token(Ok(Some("current".into())), None)
-                .unwrap()
-                .as_deref(),
-            Some("current")
-        );
-        assert_eq!(
-            resolve_token(Ok(Some("current".into())), Some("old".into()))
-                .unwrap()
-                .as_deref(),
-            Some("current")
-        );
-        assert_eq!(
-            resolve_token(Ok(None), Some("test".into()))
-                .unwrap()
-                .as_deref(),
-            Some("test")
-        );
-        assert_eq!(resolve_token(Ok(None), None).unwrap(), None);
-        assert!(resolve_token(Err(io::Error::other("unavailable")), None).is_err());
     }
 }

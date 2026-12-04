@@ -12,6 +12,12 @@ fn rejects_invalid_headers_events_and_oversize_input_before_connect() {
         let error = send_session_start(1, token, pane, &b"{}"[..]).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
+    assert_eq!(
+        send_event_with_role(1, "", "%1", "SessionStart", b"{}".as_slice(), None)
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidInput
+    );
     let too_large = vec![0; LIMIT + 1];
     for (event, body) in [
         ("not-an-event", b"{}".as_slice()),

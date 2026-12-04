@@ -200,7 +200,9 @@ fn cli(args: &[String]) -> Result<bool, Error> {
 fn forward(port: &str, pane_env: &str) -> Result<(), Error> {
     deckstream_adapters::hook_probe::send_session_start(
         port.parse()?,
-        &env::var("DECKSTREAM_TOKEN")?,
+        &secrets::Secrets::new(false)
+            .existing_hook_token()?
+            .ok_or("Hook-token saknas i Credential Manager")?,
         &env::var(pane_env).unwrap_or_default(),
         io::stdin().lock(),
     )?;
