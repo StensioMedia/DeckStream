@@ -46,10 +46,20 @@ mod tests {
     use super::*;
     use windows_sys::Win32::Foundation::ERROR_SUCCESS;
 
+    struct TestKey(Vec<u16>);
+    impl Drop for TestKey {
+        fn drop(&mut self) {
+            // SAFETY: Testet äger nyckeln och namnet är nollterminerat under anropet.
+            unsafe {
+                RegDeleteKeyW(HKEY_CURRENT_USER, self.0.as_ptr());
+            }
+        }
+    }
+
     #[test]
     fn removes_only_the_named_value_and_tolerates_a_missing_value_or_key() {
         let name = format!(r"Software\DeckStream-RegistryTest-{}", std::process::id());
-        let path = wide(&name);
+        let path = TestKey(wide(&name));
         let data = wide("syntetiskt");
         // SAFETY: Endast testprocessens namngivna undernyckel berörs. Buffertarna lever under anropen.
         unsafe {
@@ -57,7 +67,7 @@ mod tests {
                 assert_eq!(
                     RegSetKeyValueW(
                         HKEY_CURRENT_USER,
-                        path.as_ptr(),
+                        path.0.as_ptr(),
                         wide(name).as_ptr(),
                         REG_SZ,
                         data.as_ptr().cast(),
@@ -69,11 +79,11 @@ mod tests {
             assert!(delete_token(&name).unwrap());
             assert!(!delete_token(&name).unwrap());
             assert_eq!(
-                RegDeleteKeyValueW(HKEY_CURRENT_USER, path.as_ptr(), wide("behåll").as_ptr()),
+                RegDeleteKeyValueW(HKEY_CURRENT_USER, path.0.as_ptr(), wide("behåll").as_ptr()),
                 ERROR_SUCCESS
             );
             assert_eq!(
-                RegDeleteKeyW(HKEY_CURRENT_USER, path.as_ptr()),
+                RegDeleteKeyW(HKEY_CURRENT_USER, path.0.as_ptr()),
                 ERROR_SUCCESS
             );
             assert!(!delete_token(&name).unwrap());
