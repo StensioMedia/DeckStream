@@ -224,12 +224,17 @@ fn edit(
         backup.write_all(bytes)?;
         backup.sync_all()?;
     }
+    let current = match fs::read(&path) {
+        Ok(data) => Some(data),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+        Err(e) => return Err(e),
+    };
+    if current != old {
+        return Err(io::Error::other(
+            "Claude-inställningarna ändrades under redigeringen. Försök igen.",
+        ));
+    }
     if remove_if_empty && settings.as_object().is_some_and(|root| root.is_empty()) {
-        if old.as_ref() != Some(&fs::read(&path)?) {
-            return Err(io::Error::other(
-                "Claude-inställningarna ändrades under avinstallationen. Försök igen.",
-            ));
-        }
         return fs::remove_file(path);
     }
     atomic_write(&path, &serde_json::to_vec_pretty(&settings)?)

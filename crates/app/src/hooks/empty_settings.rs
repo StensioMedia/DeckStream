@@ -77,3 +77,32 @@ impl EmptySettings {
         }
     }
 }
+
+#[cfg(test)]
+mod concurrency_tests {
+    use super::*;
+
+    #[test]
+    fn editing_preserves_external_settings_changed_or_created_before_commit() {
+        for missing in [false, true] {
+            let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../target/test-runs")
+                .join(crate::secrets::token().unwrap());
+            fs::create_dir_all(&dir).unwrap();
+            let path = dir.join("settings.json");
+            if !missing {
+                fs::write(&path, br#"{"theme":"before","hooks":{}}"#).unwrap();
+            }
+            let external = br#"{"theme":"external-change","hooks":{"Custom":[{"hooks":[{"type":"command","command":"foreign-hook"}]}]}}"#;
+            let result = super::super::edit(&dir, false, |settings, initially_missing| {
+                assert_eq!(initially_missing, missing);
+                settings.as_object_mut().unwrap().remove("hooks");
+                // Another editor commits after our snapshot but before our file commit.
+                fs::write(&path, external)?;
+                Ok(true)
+            });
+            assert!(result.unwrap_err().to_string().contains("ändrades"));
+            assert_eq!(fs::read(path).unwrap(), external);
+        }
+    }
+}

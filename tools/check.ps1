@@ -15,6 +15,11 @@ try {
     & "$PSScriptRoot/test-ssh-settings.ps1"
     & "$PSScriptRoot/test-codex-review.ps1"
     & "$PSScriptRoot/test-launcher.ps1"
+    & "$PSScriptRoot/test-signing.ps1"
+    & $Python -B "$PSScriptRoot/test-package-signing.py"
+    if ($LASTEXITCODE) { throw 'Signeringspaketproven misslyckades.' }
+    & $Python -B "$PSScriptRoot/test-verify-release.py"
+    if ($LASTEXITCODE) { throw 'Publiceringsverifieringsproven misslyckades.' }
 
     $failures = @()
     foreach ($manifest in @('Cargo.toml', 'tools/usb-probe/Cargo.toml')) {

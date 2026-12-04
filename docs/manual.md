@@ -6,6 +6,8 @@ Användarmanual för Windows och Elgato Stream Deck XL.
 
 Packa upp hela Windows-utgåvan på en beständig plats. Avsluta Elgatos app om den använder decken och anslut XL med USB. Dubbelklicka på **Starta DeckStream.cmd** bredvid exe-filen. Programmet öppnar redigeraren och sparar normalt inställningar, ikoner och loggar i `%APPDATA%\DeckStream`.
 
+Den offentliga exe-filen är kodsignerad och tidsstämplad med utgivaren **Stensiö Media Enterprise AB**. Signaturen kan kontrolleras i filens Egenskaper under Digitala signaturer.
+
 ```powershell
 .\deckstream.exe --open
 ```
@@ -189,7 +191,7 @@ För en egen datakatalog, lägg till `--data-dir` med dess sökväg. Avsluta Dec
 | Claude försöker starta en tidigare DeckStream-installation | Kör `--uninstall-hooks` med samma `CLAUDE_CONFIG_DIR` som vid installationen och starta om Claude. |
 | Agentsession saknas | Starta om Claude efter hookinstallation och kontrollera port, Claude-katalog och sessionsroll. |
 | Agentkommando spärras | Välj session och kontrollera att psmux är aktiverat och målpanelen är känd. |
-| Windows varnar för exe-filen | Utgåvan kan sakna kodsignatur. Kontrollera nedladdningskälla och SHA-256 mot utgåvans kontrollsummor. |
+| Windows varnar för exe-filen | Kontrollera signaturens utgivare Stensiö Media Enterprise AB samt nedladdningskälla och SHA-256 mot utgåvans kontrollsummor. |
 
 ## Vidare läsning
 

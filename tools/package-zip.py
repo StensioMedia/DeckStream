@@ -3,6 +3,8 @@ import json
 import argparse
 import os
 import struct
+import subprocess
+import hashlib
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -14,8 +16,8 @@ NAME = "DeckStream-Windows-x64"
 LICENSE_PREFIXES = ("license", "licence", "copying", "notice", "copyright", "unlicense")
 
 
-def verify_windows_binary(binary):
-    data = binary.read_bytes()
+def verify_windows_binary(binary, data=None):
+    data = binary.read_bytes() if data is None else data
     pe = struct.unpack_from("<I", data, 0x3C)[0]
     if data[pe:pe + 6] != b"PE\0\0\x64\x86":
         raise RuntimeError("Paketet kräver ett Windows x64-bygge")
@@ -68,25 +70,48 @@ def notices(archive):
     archive.writestr("THIRD-PARTY-NOTICES.txt", "".join(records))
 
 
-def package(binary=None):
-    check_public_files()
+def verify_source_package(paths):
+    with ZipFile(DIST / "DeckStream-Source.zip") as source:
+        names = [path.relative_to(ROOT).as_posix() for path in paths]
+        if sorted(source.namelist()) != sorted(names) or source.testzip():
+            raise RuntimeError("Källarkivet motsvarar inte den granskade offentliga fillistan")
+        contents = {name: source.read(name) for name in names}
+        for path, name in zip(paths, names):
+            if contents[name] != path.read_bytes():
+                raise RuntimeError(f"Källarkivet är inaktuellt: {name}")
+        return contents
+
+
+def package(binary=None, require_signature=False):
+    paths = check_public_files()
     DIST.mkdir(exist_ok=True)
     temporary = DIST / (NAME + ".tmp")
     output = DIST / (NAME + ".zip")
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     binary = Path(binary) if binary else target / "release/deckstream.exe"
-    verify_windows_binary(binary)
+    binary_data = binary.read_bytes()
+    verify_windows_binary(binary, binary_data)
+    if require_signature:
+        contents = verify_source_package(paths)
+        subprocess.run(["pwsh", "-NoProfile", "-File", str(ROOT / "tools/check-signature.ps1"),
+                        "-File", str(binary.resolve()), "-ExpectedSHA256",
+                        hashlib.sha256(binary_data).hexdigest()], check=True)
+    else:
+        contents = {path.relative_to(ROOT).as_posix(): path.read_bytes() for path in paths}
     with ZipFile(temporary, "w", compression=ZIP_DEFLATED, compresslevel=9, strict_timestamps=False) as archive:
-        archive.write(binary, "deckstream.exe")
+        archive.writestr("deckstream.exe", binary_data)
         for relative in RUNTIME_FILES:
-            archive.write(ROOT / relative, relative)
-        for text in sorted((ROOT / "assets/fonts").glob("*.txt")):
-            archive.write(text, "licenses/fonts/" + text.name)
+            archive.writestr(relative, contents[relative])
+        for name in sorted(contents):
+            if name.startswith("assets/fonts/") and name.endswith(".txt"):
+                archive.writestr("licenses/fonts/" + Path(name).name, contents[name])
         notices(archive)
     with ZipFile(temporary) as archive:
         invalid = archive.testzip()
         if invalid or len(archive.namelist()) != len(set(archive.namelist())):
             raise RuntimeError(f"Ogiltigt zip-arkiv: {invalid}")
+        if archive.read("deckstream.exe") != binary_data:
+            raise RuntimeError("Paketets programfil skiljer sig från den kontrollerade filen")
     temporary.replace(output)
     print(f"{output} ({output.stat().st_size:,} byte)")
 
@@ -94,4 +119,6 @@ def package(binary=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path)
-    package(parser.parse_args().binary)
+    parser.add_argument('--require-signature', action='store_true')
+    args = parser.parse_args()
+    package(args.binary, args.require_signature)
