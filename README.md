@@ -6,6 +6,8 @@ DeckStream styr en Elgato Stream Deck XL från Windows, direkt över USB. De 32 
 
 Programmet är öppen källkod under [MIT-licensen](LICENSE). Det är ett fristående projekt utan koppling till Elgato eller Anthropic.
 
+Källkoden bygger DeckStream 0.3.0. Visa den installerade versionen med `deckstream.exe --version`.
+
 ## Starta i Windows
 
 1. Hämta `DeckStream-Windows-x64.zip` från [senaste GitHub-utgåvan](https://github.com/StensioMedia/DeckStream/releases/latest) och packa upp hela arkivet på en beständig plats.

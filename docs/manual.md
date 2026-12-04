@@ -1,6 +1,6 @@
 # DeckStream
 
-Användarmanual för Windows och Elgato Stream Deck XL.
+Användarmanual för DeckStream 0.3.0 på Windows med Elgato Stream Deck XL.
 
 ## Kom igång
 
@@ -99,9 +99,9 @@ Under **Status → Pollningsfel** visas de felande mätningarna och deras felmed
 
 ## Claude Code och psmux
 
-Välj **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-instans. DeckStream säkerhetskopierar Claude-inställningarna, uppdaterar sina egna hookposter och behåller övriga inställningar. Installationen använder `CLAUDE_CONFIG_DIR` om den är satt, annars användarprofilens `.claude`.
+Installera hookarna via **Inställningar → Installera Claude Code-hooks** i en vanlig Windows-instans. DeckStream säkerhetskopierar Claude-inställningarna och uppdaterar sina egna poster i `CLAUDE_CONFIG_DIR` eller användarprofilens `.claude`.
 
-Installationen tar bort en eventuell äldre användarmiljövariabel med namnet `DECKSTREAM_TOKEN`. Nya hookanrop hämtar alltid sin token från Credential Manager. Processer som redan hade ärvt miljövariabeln kan ha kvar en giltig kopia tills de avslutas. Logga ut och in efter uppgraderingen för att starta om hela användarsessionen.
+Installationen tar bort äldre `DECKSTREAM_TOKEN` ur användarmiljön. Körande processer kan ha ärvt en giltig kopia. Logga ut och in för att rensa den.
 
 Välj **Ta bort Claude Code-hooks** eller kör `deckstream.exe --uninstall-hooks` för att ta bort enbart DeckStreams poster ur Claude-inställningarna. Den gamla filen säkerhetskopieras före ändringen. Starta om Claude efteråt.
 
@@ -189,7 +189,7 @@ För en egen datakatalog, lägg till `--data-dir` med dess sökväg. Avsluta Dec
 | Claude försöker starta en tidigare DeckStream-installation | Kör `--uninstall-hooks` med samma `CLAUDE_CONFIG_DIR` som vid installationen och starta om Claude. |
 | Agentsession saknas | Starta om Claude efter hookinstallation och kontrollera port, Claude-katalog och sessionsroll. |
 | Agentkommando spärras | Välj session och kontrollera att psmux är aktiverat och målpanelen är känd. |
-| Windows varnar för exe-filen | Kontrollera att GitHub-utgåvans SHA-256 stämmer och att Egenskaper → Digitala signaturer för `deckstream.exe` visar en giltig signatur från Stensiö Media Enterprise AB med tidsstämpel. |
+| Windows varnar för exe-filen | Kontrollera att GitHub-utgåvans SHA-256 stämmer och att fliken Digitala signaturer i filegenskaperna för `deckstream.exe` visar en giltig signatur från Stensiö Media Enterprise AB med tidsstämpel. |
 
 ## Vidare läsning
 
