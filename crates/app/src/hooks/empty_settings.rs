@@ -10,14 +10,17 @@ pub(super) const FILE: &str = "settings.deckstream-empty-hooks.json";
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct EmptySettings {
+    #[serde(default)]
+    pub missing_file: bool,
     empty_hooks: bool,
     events: BTreeSet<String>,
 }
 
 impl EmptySettings {
-    pub fn from(settings: &Value) -> Self {
+    pub fn from(settings: &Value, missing_file: bool) -> Self {
         let hooks = settings["hooks"].as_object();
         Self {
+            missing_file,
             empty_hooks: hooks.is_some_and(|h| h.is_empty()),
             events: EVENTS
                 .into_iter()
@@ -40,11 +43,12 @@ impl EmptySettings {
     }
 
     pub fn remember(mut self, dir: &Path) -> io::Result<Option<Option<Self>>> {
-        if !self.empty_hooks && self.events.is_empty() {
+        if !self.missing_file && !self.empty_hooks && self.events.is_empty() {
             return Ok(None);
         }
         let previous = Self::load(dir)?;
         if let Some(previous) = &previous {
+            self.missing_file |= previous.missing_file;
             self.empty_hooks |= previous.empty_hooks;
             self.events.extend(previous.events.iter().cloned());
         }

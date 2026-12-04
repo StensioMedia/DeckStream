@@ -39,7 +39,7 @@ pub(super) async fn open(
             cwd,
             env_secrets,
         } => {
-            let child = child(command, cwd.as_deref(), env_secrets, secrets)?;
+            let child = child(command, cwd.as_deref(), env_secrets, secrets).await?;
             ().serve(child).await
         }
         McpTransport::Http { url, secret } => {
@@ -55,12 +55,7 @@ pub(super) async fn open(
                 }
                 config = config.auth_header(token);
             }
-            let client = reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .retry(reqwest::retry::never())
-                .pool_max_idle_per_host(0)
-                .build()
-                .map_err(|_| io::Error::other("MCP HTTP-klienten kunde inte startas"))?;
+            let client = http_client().await?;
             ().serve(StreamableHttpClientTransport::with_client(client, config))
                 .await
         }
@@ -69,7 +64,20 @@ pub(super) async fn open(
     result.map_err(|_| io::Error::other("MCP-anslutningen kunde inte startas"))
 }
 
-fn child(
+async fn http_client() -> io::Result<reqwest::Client> {
+    tokio::task::spawn_blocking(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .retry(reqwest::retry::never())
+            .pool_max_idle_per_host(0)
+            .build()
+    })
+    .await
+    .map_err(|_| io::Error::other("MCP HTTP-klienten kunde inte startas"))?
+    .map_err(|_| io::Error::other("MCP HTTP-klienten kunde inte startas"))
+}
+
+async fn child(
     command: &[String],
     cwd: Option<&str>,
     env_secrets: &BTreeMap<String, String>,
@@ -92,11 +100,14 @@ fn child(
         }
         command.env(variable, value);
     }
-    TokioChildProcess::builder(process_tree(command))
-        .stderr(Stdio::null())
-        .spawn()
-        .map(|(transport, _)| transport)
-        .map_err(|_| io::Error::other("MCP-processen kunde inte startas"))
+    crate::process_start::spawn(move || {
+        TokioChildProcess::builder(process_tree(command))
+            .stderr(Stdio::null())
+            .spawn()
+            .map(|(transport, _)| transport)
+    })
+    .await
+    .map_err(|_| io::Error::other("MCP-processen kunde inte startas"))
 }
 
 fn process_tree(command: tokio::process::Command) -> CommandWrap {
