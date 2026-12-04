@@ -60,13 +60,13 @@ pub(super) async fn capture(
     } else {
         Stdio::null()
     });
-    let mut child = command.spawn()?;
-    let mut stdin = child.stdin.take();
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| io::Error::other("Utkanal saknas"))?;
     let operation = async {
+        let mut child = crate::process_start::spawn(move || command.spawn()).await?;
+        let mut stdin = child.stdin.take();
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| io::Error::other("Utkanal saknas"))?;
         let read = async {
             let mut output = Vec::new();
             stdout.take(MAX_OUTPUT + 1).read_to_end(&mut output).await?;
