@@ -16,7 +16,7 @@ deckstream-server = { path = "../server" }
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
-getrandom = "0.3"
+getrandom = "0.4"
 base64 = "0.22"
 time = { version = "0.3", features = ["formatting", "local-offset"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
