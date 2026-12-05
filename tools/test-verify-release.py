@@ -109,6 +109,10 @@ class ReleaseGateTests(unittest.TestCase):
                 config = json.loads((scratch / "data/config.json").read_text())
                 self.assertGreater(config["port"], 0)
                 self.assertLessEqual(config["port"], 65535)
+                original = json.loads((release.ROOT / 'assets/defaults/config.json').read_text(encoding='utf-8-sig'))
+                original['port'] = config['port']
+                self.assertEqual(config, original)
+                self.assertTrue(config['commands'])
                 return type("Result", (), {"returncode": 0})()
 
             with patch.object(release.subprocess, "run", side_effect=started):

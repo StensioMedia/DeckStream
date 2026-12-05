@@ -105,7 +105,9 @@ def smoke(binary, directory):
     with socket.socket() as reservation:
         reservation.bind(("127.0.0.1", 0))
         port = reservation.getsockname()[1]
-    (data / "config.json").write_text(json.dumps({"port": port}), encoding="utf-8")
+    config = json.loads((ROOT / "assets/defaults/config.json").read_text(encoding="utf-8-sig"))
+    config["port"] = port
+    (data / "config.json").write_text(json.dumps(config), encoding="utf-8")
     result = subprocess.run([str(binary), "--virtual", "--headless", "--run-ms", "1500",
                              "--data-dir", str(data)], timeout=25, capture_output=True)
     if result.returncode != 0:
