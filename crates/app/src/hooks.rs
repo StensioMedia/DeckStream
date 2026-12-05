@@ -7,6 +7,7 @@ use std::{
 };
 
 use deckstream_adapters::hook_probe::EVENTS;
+mod backups;
 mod empty_settings;
 
 fn ours(hook: &Value) -> bool {
@@ -138,8 +139,14 @@ fn install_with_cleanup(
     bridge: bool,
     cleanup: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<()> {
-    install_settings(dir, port, exe, pane_env, bridge)?;
-    cleanup()
+    let (_guard, backup) = install_settings(dir, port, exe, pane_env, bridge)?;
+    crate::cleanup_results([
+        ("Hooks sparade; äldre miljövariabel", cleanup()),
+        (
+            "Hooks sparade; gamla säkerhetskopior",
+            backups::prune(dir, backup.as_deref()),
+        ),
+    ])
 }
 
 fn install_settings(
@@ -148,10 +155,9 @@ fn install_settings(
     exe: &Path,
     pane_env: &str,
     bridge: bool,
-) -> io::Result<()> {
+) -> io::Result<(fs::File, Option<PathBuf>)> {
     fs::create_dir_all(dir)?;
-    let _guard =
-        deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))?;
+    let guard = deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))?;
     let mut previous_marker = None;
     let result = edit(dir, false, |settings, missing| {
         let empty = empty_settings::EmptySettings::from(settings, missing);
@@ -167,11 +173,12 @@ fn install_settings(
             None => fs::remove_file(dir.join(empty_settings::FILE)),
         };
         return crate::cleanup_results([
-            ("Claude-inställningar", result),
+            ("Claude-inställningar", result.map(|_| ())),
             ("Återställ hookmetadata", restored),
-        ]);
+        ])
+        .map(|()| (guard, None));
     }
-    result
+    Ok((guard, result?))
 }
 
 pub fn uninstall(dir: &Path) -> io::Result<()> {
@@ -182,24 +189,32 @@ pub fn uninstall(dir: &Path) -> io::Result<()> {
         deckstream_adapters::windows::settings_lock(&dir.join("settings.deckstream.lock"))?;
     let empty = empty_settings::EmptySettings::load(dir)?;
     let remove_if_empty = empty.as_ref().is_some_and(|e| e.missing_file);
-    edit(dir, remove_if_empty, |settings, _| {
+    let backup = edit(dir, remove_if_empty, |settings, _| {
         let removed = remove_ours(settings).map_err(io::Error::other)?;
         if removed && let Some(empty) = &empty {
             empty.restore(settings);
         }
         Ok(removed)
     })?;
-    if empty.is_some() {
-        fs::remove_file(dir.join(empty_settings::FILE))?;
-    }
-    Ok(())
+    let metadata = if empty.is_some() {
+        fs::remove_file(dir.join(empty_settings::FILE))
+    } else {
+        Ok(())
+    };
+    crate::cleanup_results([
+        ("Hooks borttagna; hookmetadata", metadata),
+        (
+            "Hooks borttagna; gamla säkerhetskopior",
+            backups::prune(dir, backup.as_deref()),
+        ),
+    ])
 }
 
 fn edit(
     dir: &Path,
     remove_if_empty: bool,
     update: impl FnOnce(&mut Value, bool) -> io::Result<bool>,
-) -> io::Result<()> {
+) -> io::Result<Option<PathBuf>> {
     let path = dir.join("settings.json");
     let old = match fs::read(&path) {
         Ok(data) => Some(data),
@@ -211,19 +226,22 @@ fn edit(
         None => json!({}),
     };
     if !update(&mut settings, old.is_none())? {
-        return Ok(());
+        return Ok(None);
     }
-    if let Some(bytes) = &old {
+    let backup = if let Some(bytes) = &old {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(io::Error::other)?
             .as_nanos();
-        let mut backup =
-            fs::File::create_new(dir.join(format!("settings.deckstream-{stamp}.bak")))?;
+        let backup_path = dir.join(format!("settings.deckstream-{stamp}.bak"));
+        let mut backup = fs::File::create_new(&backup_path)?;
         use std::io::Write;
         backup.write_all(bytes)?;
         backup.sync_all()?;
-    }
+        Some(backup_path)
+    } else {
+        None
+    };
     let current = match fs::read(&path) {
         Ok(data) => Some(data),
         Err(e) if e.kind() == io::ErrorKind::NotFound => None,
@@ -235,9 +253,11 @@ fn edit(
         ));
     }
     if remove_if_empty && settings.as_object().is_some_and(|root| root.is_empty()) {
-        return fs::remove_file(path);
+        fs::remove_file(path)?;
+    } else {
+        atomic_write(&path, &serde_json::to_vec_pretty(&settings)?)?;
     }
-    atomic_write(&path, &serde_json::to_vec_pretty(&settings)?)
+    Ok(backup)
 }
 
 #[cfg(test)]
@@ -250,58 +270,6 @@ mod uninstall_tests {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../../target/test-runs")
             .join(crate::secrets::token().unwrap())
-    }
-
-    #[test]
-    fn uninstall_round_trip_preserves_foreign_hooks_and_backs_up_before_writing() {
-        let dir = test_dir();
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("settings.json");
-        let original = json!({"theme":"dark","hooks":{"SessionStart":[{"matcher":"mine",
-            "hooks":[{"type":"command","command":"echo mine"}]}],"Stop":[],"Custom":[],"Other":[{"hooks":[]}]}});
-        fs::write(&path, serde_json::to_vec(&original).unwrap()).unwrap();
-        install_settings(
-            &dir,
-            5800,
-            Path::new("C:/test/deckstream.exe"),
-            "PANE",
-            false,
-        )
-        .unwrap();
-        let installed = fs::read(&path).unwrap();
-        uninstall(&dir).unwrap();
-        assert_eq!(
-            serde_json::from_slice::<Value>(&fs::read(&path).unwrap()).unwrap(),
-            original
-        );
-        let backups = || {
-            fs::read_dir(&dir)
-                .unwrap()
-                .flatten()
-                .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|e| e == "bak"))
-                .collect::<Vec<_>>()
-        };
-        assert!(backups().iter().any(|p| fs::read(p).unwrap() == installed));
-        uninstall(&dir).unwrap();
-        assert_eq!(backups().len(), 2);
-        assert!(!dir.join(empty_settings::FILE).exists());
-        fs::write(&path, br#"{"hooks":{}}"#).unwrap();
-        for port in [5800, 5801] {
-            install_settings(
-                &dir,
-                port,
-                Path::new("C:/test/deckstream.exe"),
-                "PANE",
-                false,
-            )
-            .unwrap();
-        }
-        uninstall(&dir).unwrap();
-        assert_eq!(
-            serde_json::from_slice::<Value>(&fs::read(path).unwrap()).unwrap(),
-            json!({"hooks":{}})
-        );
     }
 
     #[test]

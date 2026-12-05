@@ -258,7 +258,7 @@ dependencies = [
 
 [[package]]
 name = "deckstream"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "base64 0.22.1",
  "deckstream-adapters",
@@ -279,7 +279,7 @@ dependencies = [
 
 [[package]]
 name = "deckstream-adapters"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "ab_glyph",
  "base64 0.22.1",
@@ -299,7 +299,7 @@ dependencies = [
 
 [[package]]
 name = "deckstream-core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -307,7 +307,7 @@ dependencies = [
 
 [[package]]
 name = "deckstream-server"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "axum",
  "deckstream-core",

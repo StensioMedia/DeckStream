@@ -1,8 +1,12 @@
 # DeckStream
 
+[English](README.en.md)
+
 DeckStream styr en Elgato Stream Deck XL från Windows, direkt över USB. De 32 knapparna kan visa Claude-sessioner och serverstatus, köra kommandon, skicka kortkommandon och svara på behörighetsfrågor. Layout och inställningar ändras i en lokal webbredigerare.
 
 Programmet är öppen källkod under [MIT-licensen](LICENSE). Det är ett fristående projekt utan koppling till Elgato eller Anthropic.
+
+Källkoden bygger DeckStream 0.3.0. Visa den installerade versionen med `deckstream.exe --version`.
 
 ## Starta i Windows
 
@@ -10,7 +14,7 @@ Programmet är öppen källkod under [MIT-licensen](LICENSE). Det är ett frist�
 2. Avsluta Elgatos app om den använder decken och anslut din Stream Deck XL.
 3. Dubbelklicka på **Starta DeckStream.cmd**. Appen och webbredigeraren öppnas.
 
-Inställningar, ikoner och loggar sparas normalt i `%APPDATA%\DeckStream`. Om det redan finns en syskonmapp `DeckStream-data` bredvid programmets mapp, med en `config.json`, använder startfilen den befintliga datakatalogen. Redigeraren lyssnar bara på den egna datorn, normalt port 47600. Öppna den igen via DeckStreams ikon vid klockan. Offentliga Windows-utgåvor är kodsignerade och tidsstämplade med utgivaren **Stensiö Media Enterprise AB**.
+Inställningar, ikoner och loggar sparas normalt i `%APPDATA%\DeckStream`. Om det redan finns en syskonmapp `DeckStream-data` bredvid programmets mapp, med en `config.json`, använder startfilen den befintliga datakatalogen. Redigeraren lyssnar bara på den egna datorn, normalt port 47600. Öppna den igen via DeckStreams ikon vid klockan. Från version 0.3.0 är offentliga Windows-utgåvor kodsignerade och tidsstämplade med utgivaren **Stensiö Media Enterprise AB**.
 
 ```powershell
 .\deckstream.exe --open

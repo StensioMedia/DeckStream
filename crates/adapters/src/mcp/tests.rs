@@ -123,23 +123,22 @@ async fn stdio_reuses_connections_and_replaces_them_when_credentials_change() {
 #[cfg(windows)]
 #[tokio::test]
 async fn stdio_timeout_does_not_repeat_the_tool_and_kills_the_child() {
-    let (mut definition, secrets, marker) = stdio();
+    let (definition, secrets, marker) = stdio();
     let clients = McpClients::default();
     clients.tools("local", &definition, &secrets).await.unwrap();
-    // Keep the definition unchanged after the handshake so only the call times out.
-    definition.timeout_s = 2;
-    clients.tools("local", &definition, &secrets).await.unwrap();
+    // Keep the initialized transport: this test must time out the tool, not a
+    // second PowerShell startup after an unrelated configuration change.
     let result = clients
         .call("local", &definition, &secrets, "hang", &Map::new())
         .await;
     assert_eq!(result.unwrap_err().kind(), io::ErrorKind::TimedOut);
     tokio::time::sleep(Duration::from_secs(4)).await;
-    clients.clear().await;
     let log = fs::read_to_string(&marker).unwrap();
     assert_eq!(log.lines().filter(|line| *line == "call").count(), 1);
     for pid in starts(&marker) {
         assert_stopped(pid);
     }
+    clients.clear().await;
 }
 
 #[cfg(windows)]

@@ -72,7 +72,7 @@ pwsh -NoProfile -File tools/package.ps1 -SignedBinary target/signing/deckstream.
 
 Detta läge kräver signaturen, kontrollerar att källarkivet exakt motsvarar arbetskopians offentliga filer och lägger de verifierade EXE-byten i Windows-arkivet. Beroendelicenserna hämtas från samma låsta Windows-metadata som vid det ursprungliga bygget. Kontrollsummorna skapas sist. Ett vanligt `tools/package.ps1` bygger fortfarande ett osignerat CI-paket; det får inte användas som publiceringspaket.
 
-Kontrollera det färdiga paketet med `python -B tools/verify-release.py dist --tag v0.2.1`. Detta verifierar kontrollsummor, arkivgränser, källcommitens filer, dokument, statisk C-runtime, signatur, tidsstämpel, utgivare, programversion och start i virtuellt läge. Lokal kontroll på en dator där DeckStream redan körs kan använda `--skip-smoke`, som fortfarande kontrollerar versionen; publiceringsflödet kör alltid startprovet på en egen Windows-maskin. Bygg eller modifiera aldrig en signerad EXE efteråt.
+Kontrollera det färdiga paketet med `python -B tools/verify-release.py dist --tag v0.3.0`. Detta verifierar kontrollsummor, arkivgränser, källcommitens filer, dokument, statisk C-runtime, signatur, tidsstämpel, utgivare, programversion och start i virtuellt läge. Lokal kontroll på en dator där DeckStream redan körs kan använda `--skip-smoke`, som fortfarande kontrollerar versionen; publiceringsflödet kör alltid startprovet på en egen Windows-maskin. Bygg eller modifiera aldrig en signerad EXE efteråt.
 
 ## Ren offentlig historik
 
@@ -84,6 +84,10 @@ Lägg bara till den offentliga destinationen i det nya repot. Den första offent
 
 Arbetsflödet **DeckStream checks** kontrollerar Windows-koden, paketeringen och Debian-skriptet, och laddar upp båda arkiven och kontrollsummorna som byggartefakter.
 
-Skapa en tagg på formen `v0.2.1` för den granskade offentliga commiten. Ladda upp enbart de lokalt signerade och verifierade paketen samt kontrollsummorna till en förhandsutgåva för taggen. Kör därefter arbetsflödet **Publish signed release** på just den taggen och ange samma tagg som indata. Flödet kör kvalitetskontrollerna, hämtar förhandsutgåvans filer och verifierar dem på Windows mot taggens källfiler. Ett separat jobb med publiceringsrättighet hämtar filerna igen och kräver samma verifierade kontrollsummor innan förhandsutgåvan blir den senaste stabila utgåvan. Osignerade CI-artefakter publiceras aldrig automatiskt. Arbetsflödet skapar ingen installerare.
+Skapa taggen `v0.3.0` för den granskade offentliga commiten på main. Ladda upp endast de lokalt signerade och verifierade paketen samt kontrollsummorna till ett utkast för taggen. Kör därefter **Verify and publish signed draft** manuellt från main. Taggen måste avse exakt samma commit som arbetsflödet.
+
+Flödet kör kvalitetskontrollerna, hämtar utkastets tre filer och jämför dem med GitHubs SHA-256. Ett separat jobb med läsbehörighet hämtar exakt samma Actions-artefakt och verifierar arkivgränser, källcommitens filer, dokument, signatur, tidsstämpel, utgivare, programversion och start. Publiceringsjobbet kontrollerar tagg, utkast-ID, fil-ID:n och kontrollsummor igen innan utkastet blir den senaste stabila utgåvan. Osignerade CI-artefakter publiceras aldrig automatiskt.
+
+Under överlämningen sparas kandidatfilerna som en Actions-artefakt i en dag. I ett offentligt repo kan inloggade GitHub-användare med läsbehörighet hämta den redan före publiceringen. Starta därför flödet först när de lokalt verifierade kandidatfilerna får laddas ned. [GitHubs dokumentation om artefakter](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts). Arbetsflödet skapar ingen installerare.
 
 Från och med den första offentliga utgåvan ska ordinarie ändringar göras i det offentliga repot eller föras över som granskade diffar. Kopiera aldrig `.git` från ett äldre privat repo och använd inte spegelpush från det.

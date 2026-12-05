@@ -20,13 +20,14 @@ try {
     if ($LASTEXITCODE) { throw 'Signeringspaketproven misslyckades.' }
     & $Python -B "$PSScriptRoot/test-verify-release.py"
     if ($LASTEXITCODE) { throw 'Publiceringsverifieringsproven misslyckades.' }
+    & "$PSScriptRoot/test-release-candidate.ps1"
 
     $failures = @()
     foreach ($manifest in @('Cargo.toml', 'tools/usb-probe/Cargo.toml')) {
         $checks = @(
             @('fmt', '--manifest-path', $manifest, '--all', '--check'),
             @('clippy', '--locked', '--manifest-path', $manifest, '--all-targets', '--', '-D', 'warnings'),
-            @('test', '--locked', '--manifest-path', $manifest),
+            @('test', '--locked', '--manifest-path', $manifest, '--', '--test-threads=2'),
             @('deny', '--manifest-path', $manifest, 'check')
         )
         foreach ($check in $checks) {

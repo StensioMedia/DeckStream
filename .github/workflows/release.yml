@@ -1,28 +1,52 @@
-name: Publish signed release
+name: Verify and publish signed draft
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing tag and signed prerelease to verify and publish
-        required: true
-        type: string
 permissions:
   contents: read
 concurrency:
-  group: signed-release-${{ inputs.tag }}
+  group: publish-deckstream
   cancel-in-progress: false
+
 jobs:
   checks:
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/check.yml
-  verify:
+  fetch:
     needs: checks
     runs-on: windows-latest
+    permissions:
+      contents: write # GitHub requires push access to see draft releases
     outputs:
-      checksums_sha256: ${{ steps.verify.outputs.checksums_sha256 }}
-      candidate_identity: ${{ steps.candidate.outputs.identity }}
-    defaults:
-      run:
+      id: ${{ steps.candidate.outputs.id }}
+      assets: ${{ steps.candidate.outputs.assets }}
+      version: ${{ steps.candidate.outputs.version }}
+      sums: ${{ steps.candidate.outputs.sums }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Fetch the draft for the current tag and verify GitHub asset digests
+        id: candidate
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tools/release-draft.ps1 -Mode Fetch
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: upload
+        with:
+          name: signed-draft-${{ github.run_attempt }}
+          path: |
+            ${{ steps.candidate.outputs.directory }}/DeckStream-Windows-x64.zip
+            ${{ steps.candidate.outputs.directory }}/DeckStream-Source.zip
+            ${{ steps.candidate.outputs.directory }}/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 1
+  verify:
+    needs: fetch
+    runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -30,61 +54,33 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.13'
-      - name: Validate release tag and candidate
-        id: candidate
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.fetch.outputs.artifact }}
+          path: candidate
+          merge-multiple: true
+      - name: Verify the transferred bytes, signature and packaged application
+        shell: pwsh
         env:
-          RELEASE_TAG: ${{ inputs.tag }}
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+          EXPECTED_SUMS: ${{ needs.fetch.outputs.sums }}
+          EXPECTED_VERSION: ${{ needs.fetch.outputs.version }}
         run: |
-          if ($env:RELEASE_TAG -cnotmatch '^v\d+\.\d+\.\d+$' -or $env:GITHUB_REF -cne "refs/tags/$env:RELEASE_TAG") {
-            throw 'Run this workflow on the matching release tag.'
-          }
-          $identity = gh api "repos/$env:GH_REPO/releases/tags/$env:RELEASE_TAG" --jq '{id,tag_name,draft,prerelease,assets:([.assets[]|{id,name,digest,state}]|sort_by(.name))}'
-          if ($LASTEXITCODE) { throw 'Candidate metadata download failed.' }
-          $candidate = $identity | ConvertFrom-Json
-          $names = @($candidate.assets.name | Sort-Object) -join ','
-          if ($candidate.draft -or !$candidate.prerelease -or $candidate.tag_name -cne $env:RELEASE_TAG -or $names -cne 'DeckStream-Source.zip,DeckStream-Windows-x64.zip,SHA256SUMS.txt') {
-            throw 'Expected a signed prerelease with exactly the three release assets.'
-          }
-          "identity=$identity" >> $env:GITHUB_OUTPUT
-          gh release download $env:RELEASE_TAG --dir target/candidate --pattern DeckStream-Windows-x64.zip --pattern DeckStream-Source.zip --pattern SHA256SUMS.txt
-          if ($LASTEXITCODE) { throw 'Candidate download failed.' }
-          foreach ($asset in $candidate.assets) {
-            $digest = 'sha256:' + (Get-FileHash (Join-Path target/candidate $asset.name) -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($asset.state -cne 'uploaded' -or $asset.digest -cne $digest) { throw 'GitHub asset digest differs.' }
-          }
-      - name: Verify downloaded signatures, source, checksums and startup
-        id: verify
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          python -B tools/verify-release.py target/candidate --tag $env:RELEASE_TAG
-          if ($LASTEXITCODE) { throw 'Signed candidate verification failed.' }
-          $digest = (Get-FileHash target/candidate/SHA256SUMS.txt -Algorithm SHA256).Hash.ToLowerInvariant()
-          "checksums_sha256=$digest" >> $env:GITHUB_OUTPUT
+          ./tools/check-release.ps1 -Directory candidate -Version $env:EXPECTED_VERSION -ExpectedManifestHash $env:EXPECTED_SUMS
+          python -B tools/verify-release.py candidate --tag "v$env:EXPECTED_VERSION" --skip-smoke
+          if ($LASTEXITCODE) { throw 'Archive or source identity verification failed.' }
   publish:
-    needs: verify
-    runs-on: ubuntu-latest
+    needs: [fetch, verify]
+    runs-on: windows-latest
     permissions:
       contents: write
     steps:
-      - name: Recheck verified asset identity and promote candidate
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Recheck the tag, draft and asset digests before publishing
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.tag }}
-          EXPECTED_CHECKSUMS_SHA256: ${{ needs.verify.outputs.checksums_sha256 }}
-          EXPECTED_CANDIDATE_IDENTITY: ${{ needs.verify.outputs.candidate_identity }}
-        run: |
-          set -euo pipefail
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          identity=$(gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" --jq '{id,tag_name,draft,prerelease,assets:([.assets[]|{id,name,digest,state}]|sort_by(.name))}')
-          [[ "$identity" == "$EXPECTED_CANDIDATE_IDENTITY" ]]
-          gh release download "$RELEASE_TAG" --dir candidate --pattern DeckStream-Windows-x64.zip --pattern DeckStream-Source.zip --pattern SHA256SUMS.txt
-          cd candidate
-          printf '%s  SHA256SUMS.txt\n' "$EXPECTED_CHECKSUMS_SHA256" | sha256sum --check
-          sha256sum --check SHA256SUMS.txt
-          identity=$(gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" --jq '{id,tag_name,draft,prerelease,assets:([.assets[]|{id,name,digest,state}]|sort_by(.name))}')
-          [[ "$identity" == "$EXPECTED_CANDIDATE_IDENTITY" ]]
-          gh release edit "$RELEASE_TAG" --prerelease=false --latest
+          VERIFIED_ID: ${{ needs.fetch.outputs.id }}
+          VERIFIED_ASSETS: ${{ needs.fetch.outputs.assets }}
+        run: ./tools/release-draft.ps1 -Mode Publish -VerifiedId $env:VERIFIED_ID -VerifiedAssets $env:VERIFIED_ASSETS
